@@ -92,11 +92,23 @@ void appOpenImport(App *app)
     app->panel = PANEL_IMPORT;
 }
 
+static volatile bool g_cancel;  // KaiCards is closing: the import stops (its transaction rolled back).
+
 static bool progress(void *user, float fraction)
 {
     App *app = user;
     app->import_progress = fraction;
-    return true;
+    return !g_cancel;
+}
+
+void appImportStop(App *app)
+{
+    if (!app->import_running)
+        return;
+    g_cancel = true;
+    pthread_join(g_thread, NULL);
+    app->import_running = false;
+    g_cancel = false;
 }
 
 static void *importMain(void *arg)

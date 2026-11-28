@@ -193,8 +193,9 @@ void testStudy(void)
     Card first;
     CHECK(studyNext(&s, NOW, &first, &kind) && first.id == card.id && first.queue == card.queue);
     // Studying everything: new cards go to learning, come back after their step.
-    int answered = 0;
-    int64_t now = NOW;
+    CHECK(studyAnswer(&s, &first, kind, 3, 2000, NOW, NULL));  // The card shown again after the undo.
+    int answered = 1;
+    int64_t now = NOW + 30;
     while (studyNext(&s, now, &card, &kind) && answered < 200) {
         if (kind == STUDY_LEARN && card.queue == QUEUE_LEARN && card.due > now)
             break;  // Only learning steps shown early are left (learning ahead): stop there.
@@ -233,6 +234,46 @@ void testStudy(void)
     CHECK(studyBury(&col, review_id));
     studyUnburyIfNewDay(&col, now + 86400);
     CHECK(colCardGet(&col, review_id, &card) && card.queue >= 0);
+    // A day-long learning step, buried, comes back to the day queue (its due is a day, not a time).
+    card.type = CARD_LEARNING;
+    card.queue = QUEUE_DAY_LEARN;
+    card.due = dayNumber(now, 4) + 3;
+    CHECK(colCardSave(&col, &card) && studyBury(&col, review_id));
+    studyUnburyIfNewDay(&col, now + 2 * 86400);
+    CHECK(colCardGet(&col, review_id, &card) && card.queue == QUEUE_DAY_LEARN);
+
+    // Undo while a card of another kind is shown: that card is shown again after the undone one.
+    int64_t fresh = colDeckEnsure(&col, "Fresh");
+    addBasic(&col, fresh, "one");
+    addBasic(&col, fresh, "two");
+    StudySession u;
+    CHECK(studyStart(&u, &col, fresh, now + 2 * 86400));
+    Card first_card, second_card, again_card;
+    StudyKind k1, k2, k3;
+    CHECK(studyNext(&u, now + 2 * 86400, &first_card, &k1));
+    CHECK(studyAnswer(&u, &first_card, k1, 4, 1000, now + 2 * 86400, NULL));
+    CHECK(studyNext(&u, now + 2 * 86400, &second_card, &k2) && second_card.id != first_card.id);
+    CHECK(studyUndo(&u, NULL));
+    studyPutBack(&u, k2);
+    CHECK(studyNext(&u, now + 2 * 86400, &again_card, &k3) && again_card.id == first_card.id);
+    CHECK(studyAnswer(&u, &again_card, k3, 4, 1000, now + 2 * 86400, NULL));
+    CHECK(studyNext(&u, now + 2 * 86400, &again_card, &k3) && again_card.id == second_card.id);
+    studyFree(&u);
+
+    // An edited cloze note gets the card of its new number.
+    Notetype cloze;
+    CHECK(colNotetypeGet(&col, 2, &cloze));
+    Note cn = {0};
+    cn.tags = "";
+    cn.flds = "{{c1::a}} b\x1f";
+    CHECK(colNoteAdd(&col, &cn, &cloze, fresh) == 1);
+    char *edited = strdup("{{c1::a}} {{c2::b}}\x1f");
+    cn.flds = edited;
+    CHECK(colNoteSave(&col, &cn, &cloze));
+    CHECK(colNoteAddMissingCards(&col, &cn, &cloze, 0) == 1);
+    CHECK(colNoteAddMissingCards(&col, &cn, &cloze, 0) == 0);
+    free(edited);
+    notetypeFree(&cloze);
     colClose(&col);
 }
 

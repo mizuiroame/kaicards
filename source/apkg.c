@@ -26,6 +26,7 @@ typedef struct {
 typedef struct {
     IdPair *pairs;
     int count, cap;
+    bool sorted;  // Put in increasing order of from: found by halves.
 } IdMap;
 
 typedef struct {
@@ -61,6 +62,19 @@ static void mapPut(IdMap *m, int64_t from, int64_t to)
 
 static int64_t mapGet(const IdMap *m, int64_t from)
 {
+    if (m->sorted) {
+        int lo = 0, hi = m->count - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (m->pairs[mid].from == from)
+                return m->pairs[mid].to;
+            if (m->pairs[mid].from < from)
+                lo = mid + 1;
+            else
+                hi = mid - 1;
+        }
+        return 0;
+    }
     for (int i = m->count - 1; i >= 0; i--)
         if (m->pairs[i].from == from)
             return m->pairs[i].to;
@@ -133,13 +147,21 @@ static bool writeMaybeZstd(const unsigned char *data, size_t size, const char *p
         void *chunk = malloc(out_cap);
         ok = z && chunk && !ZSTD_isError(ZSTD_initDStream(z));
         ZSTD_inBuffer in = {data, size, 0};
-        while (ok && in.pos < in.size) {
+        size_t rc = 1;
+        // Until all input is read and the last frame is complete: output can still be pending
+        // after the input runs out, whenever the buffer came back full.
+        while (ok) {
             ZSTD_outBuffer out = {chunk, out_cap, 0};
-            size_t rc = ZSTD_decompressStream(z, &out, &in);
+            rc = ZSTD_decompressStream(z, &out, &in);
             ok = !ZSTD_isError(rc) && fwrite(chunk, 1, out.pos, f) == out.pos;
-            if (rc == 0 && in.pos < in.size)  // Another frame follows.
-                ok = ok && !ZSTD_isError(ZSTD_initDStream(z));
+            if (!ok || (in.pos == in.size && rc == 0 && out.pos < out.size))
+                break;
+            if (in.pos == in.size && out.pos == 0 && rc != 0) {  // Cut short: no more can come.
+                ok = false;
+                break;
+            }
         }
+        ok = ok && rc == 0;
         free(chunk);
         ZSTD_freeDStream(z);
     }
@@ -163,7 +185,8 @@ static unsigned char *decompressed(const unsigned char *data, size_t size, size_
     ZSTD_DStream *z = ZSTD_createDStream();
     bool ok = z && !ZSTD_isError(ZSTD_initDStream(z));
     ZSTD_inBuffer in = {data, size, 0};
-    while (ok && in.pos < in.size) {
+    size_t rc = 1;
+    while (ok) {
         if (cap - len < 4096) {
             if (cap > 256u * 1024 * 1024) {
                 ok = false;
@@ -178,12 +201,17 @@ static unsigned char *decompressed(const unsigned char *data, size_t size, size_
             cap *= 2;
         }
         ZSTD_outBuffer o = {out + len, cap - len, 0};
-        size_t rc = ZSTD_decompressStream(z, &o, &in);
+        rc = ZSTD_decompressStream(z, &o, &in);
         ok = !ZSTD_isError(rc);
         len += o.pos;
-        if (ok && rc == 0 && in.pos < in.size)
-            ok = !ZSTD_isError(ZSTD_initDStream(z));
+        if (!ok || (in.pos == in.size && rc == 0 && o.pos < o.size))
+            break;
+        if (in.pos == in.size && o.pos == 0 && rc != 0) {
+            ok = false;
+            break;
+        }
     }
+    ok = ok && rc == 0;
     ZSTD_freeDStream(z);
     if (!ok) {
         free(out);
@@ -285,8 +313,11 @@ static bool addNotetype(Import *im, Notetype *nt)
     if (colNotetypeGet(im->col, nt->id, &mine)) {
         bool same = sameFields(&mine, nt);
         notetypeFree(&mine);
-        if (!same)
-            nt->id = colNewId(im->col, "notetypes");
+        if (same) {  // Already here: kept as it is (it may have been changed here since).
+            mapPut(&im->notetypes, src_id, nt->id);
+            return true;
+        }
+        nt->id = colNewId(im->col, "notetypes");
     } else {
         im->result->notetypes_added++;
     }
@@ -511,7 +542,7 @@ static bool decks18(Import *im)
 
 static bool notes(Import *im)
 {
-    sqlite3_stmt *st = srcPrepare(im, "SELECT id, guid, mid, mod, tags, flds FROM notes");
+    sqlite3_stmt *st = srcPrepare(im, "SELECT id, guid, mid, mod, tags, flds FROM notes ORDER BY id");
     if (!st)
         return fail(im, N_("The deck's notes couldn't be read."));
     sqlite3_stmt *count = srcPrepare(im, "SELECT count(*) FROM notes");
@@ -549,7 +580,7 @@ static bool notes(Import *im)
             ok = false;
     }
     sqlite3_finalize(st);
-    return ok || im->result->error[0] || fail(im, N_("The deck's notes couldn't be saved."));
+    return ok ? true : im->result->error[0] ? false : fail(im, N_("The deck's notes couldn't be saved."));
 }
 
 static int64_t lastReviewDay(Import *im, int64_t cid, json_t *data)
@@ -585,7 +616,7 @@ static void readCardData(Import *im, sqlite3_stmt *st, int col_index, Card *c)
 static bool cards(Import *im)
 {
     sqlite3_stmt *st = srcPrepare(im, "SELECT id, nid, did, ord, mod, type, queue, due, ivl, factor, reps, lapses,"
-                                      " left, odid, flags, data FROM cards ORDER BY nid, ord");
+                                      " left, odid, flags, data, odue FROM cards ORDER BY nid, ord");
     if (!st)
         return fail(im, N_("The deck's cards couldn't be read."));
     bool ok = true;
@@ -607,6 +638,8 @@ static bool cards(Import *im)
         c.type = sqlite3_column_int(st, 5);
         c.queue = sqlite3_column_int(st, 6);
         c.due = sqlite3_column_int64(st, 7);
+        if (odid && sqlite3_column_int64(st, 16))  // In a filtered deck: its due at home.
+            c.due = sqlite3_column_int64(st, 16);
         c.ivl = sqlite3_column_int(st, 8);
         c.factor = sqlite3_column_int(st, 9);
         c.reps = sqlite3_column_int(st, 10);
@@ -614,7 +647,10 @@ static bool cards(Import *im)
         c.left = sqlite3_column_int(st, 12) % 1000;
         c.flags = sqlite3_column_int(st, 14) & 7;
         if (c.queue == QUEUE_SIBLING_BURIED || c.queue == QUEUE_MANUALLY_BURIED)  // Buried: back in its queue.
-            c.queue = c.type == CARD_NEW ? QUEUE_NEW : c.type == CARD_REVIEW ? QUEUE_REVIEW : QUEUE_LEARN;
+            c.queue = c.type == CARD_NEW      ? QUEUE_NEW
+                      : c.type == CARD_REVIEW ? QUEUE_REVIEW
+                      : c.due < 1000000000    ? QUEUE_DAY_LEARN
+                                              : QUEUE_LEARN;
         int home_queue = c.queue == QUEUE_SUSPENDED
                              ? (c.type == CARD_NEW ? QUEUE_NEW : c.type == CARD_REVIEW ? QUEUE_REVIEW : -9)
                              : c.queue;
@@ -653,7 +689,7 @@ static bool cards(Import *im)
             ok = false;
     }
     sqlite3_finalize(st);
-    return ok || im->result->error[0] || fail(im, N_("The deck's cards couldn't be saved."));
+    return ok ? true : im->result->error[0] ? false : fail(im, N_("The deck's cards couldn't be saved."));
 }
 
 // --- Media ---
@@ -673,14 +709,35 @@ static bool copyMedia(Import *im, const char *zip_name, const char *name)
     unsigned char *data = readEntry(im, zip_name, &size);
     if (!data)
         return true;  // Listed but not packed: nothing to copy.
-    bool ok = writeMaybeZstd(data, size, path);
+    // Written beside it and put in place when whole: a file cut short (a full card) is never
+    // taken for one already there.
+    char part[COL_PATH_MAX + 168];
+    snprintf(part, sizeof(part), "%s.part", path);
+    bool ok = writeMaybeZstd(data, size, part) && rename(part, path) == 0;
     free(data);
     if (ok)
         im->result->media_added++;
+    else
+        remove(part);
     return ok;
 }
 
+static bool mediaList(Import *im);
+
+// The media names go in as one transaction (one write to the card, not one per file).
 static bool media(Import *im)
+{
+    if (!colExec(im->col, "BEGIN"))
+        return fail(im, N_("The collection couldn't be changed."));
+    bool ok = mediaList(im);
+    if (!colExec(im->col, "COMMIT")) {
+        colExec(im->col, "ROLLBACK");
+        return ok ? fail(im, N_("The collection couldn't be saved.")) : false;
+    }
+    return ok;
+}
+
+static bool mediaList(Import *im)
 {
     size_t size = 0;
     unsigned char *raw = readEntry(im, "media", &size);
@@ -725,7 +782,7 @@ static bool media(Import *im)
         }
     }
     free(list);
-    return ok || im->result->error[0] || fail(im, N_("The deck's pictures and sounds couldn't be copied."));
+    return ok ? true : im->result->error[0] ? false : fail(im, N_("The deck's pictures and sounds couldn't be copied."));
 }
 
 static bool run(Import *im, const char *path)
@@ -765,6 +822,7 @@ bool importPackage(Collection *col, const char *path, ImportProgress progress, v
     im.progress = progress;
     im.user = user;
     im.result = out;
+    im.notes.sorted = true;  // Notes are read in the order of their ids.
     im.ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
     if (!im.ctx)
         return fail(&im, N_("Not enough memory to import."));

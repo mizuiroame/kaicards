@@ -231,11 +231,19 @@ static void confirmChosen(App *app)
         int64_t nid = app->view == VIEW_REVIEW ? app->card.nid
                       : app->browse_count && app->browse_cursor < app->browse_count ? app->browse[app->browse_cursor].nid
                                                                                      : 0;
-        char sql[128];
-        snprintf(sql, sizeof(sql), "DELETE FROM cards WHERE nid = %lld; DELETE FROM notes WHERE id = %lld;",
-                 (long long)nid, (long long)nid);
-        if (nid && colExec(&app->col, sql))
+        char sql[320];
+        snprintf(sql, sizeof(sql),
+                 "SAVEPOINT sp_delnote; DELETE FROM revlog WHERE cid IN (SELECT id FROM cards WHERE nid = %lld);"
+                 " DELETE FROM cards WHERE nid = %lld; DELETE FROM notes WHERE id = %lld; RELEASE sp_delnote;",
+                 (long long)nid, (long long)nid, (long long)nid);
+        if (nid && colExec(&app->col, sql)) {
             appNotice(app, NOTICE_DONE, T("Note deleted."));
+            if (app->studying)  // Its answers can't come back.
+                studyForgetNote(&app->session, nid);
+        } else if (nid) {
+            colExec(&app->col, "ROLLBACK TO sp_delnote; RELEASE sp_delnote;");
+            appNotice(app, NOTICE_ERROR, T("The note couldn't be deleted."));
+        }
         if (app->view == VIEW_REVIEW) {
             app->has_card = false;
             appRenderCard(app);
@@ -420,6 +428,7 @@ void appInit(App *app, const char *folder)
 
 void appFree(App *app)
 {
+    appImportStop(app);  // Before the collection closes under its thread.
     appStopStudy(app);
     if (app->view == VIEW_EDITOR)
         appCloseEditor(app);

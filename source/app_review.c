@@ -231,10 +231,14 @@ void appUndo(App *app)
     if (!app->studying)
         return;
     int64_t cid;
+    StudyKind shown = app->card_kind;
+    bool had = app->has_card;
     if (!studyUndo(&app->session, &cid)) {
         appNotice(app, NOTICE_INFO, T("Nothing to undo."));
         return;
     }
+    if (had)  // The card that was shown comes after the one undone.
+        studyPutBack(&app->session, shown);
     appNotice(app, NOTICE_DONE, T("Answer undone."));
     app->has_card = false;
     appRenderCard(app);

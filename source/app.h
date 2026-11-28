@@ -30,7 +30,7 @@
 #define IMPORT_FILES_MAX 64
 #define IMPORT_NAME_MAX 256
 #define PANEL_ROWS_MAX 10
-#define EDIT_FIELDS_MAX 24
+#define EDIT_FIELDS_MAX 64  // A note type with more fields can be studied, not edited.
 
 typedef enum {
     VIEW_HOME,      // Tabs: Decks, Browse, Stats.
@@ -233,6 +233,8 @@ void appOpenImport(App *app);
 void appImportButtons(App *app, uint64_t pressed);
 void appStartImport(App *app, int index);
 void appImportUpdate(App *app);
+// Stops an import running (at exit) and waits for its thread.
+void appImportStop(App *app);
 void appOpenOptions(App *app, int64_t did);
 int appOptionsRows(App *app, PanelRow *rows);
 void appOptionsActivate(App *app, int row, int dir);

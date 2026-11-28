@@ -119,6 +119,9 @@ void noteFree(Note *n);
 bool colNoteSave(Collection *col, const Note *n, const Notetype *nt);
 // Adds a new note (an id and a guid are given to it) and its cards in deck did. How many cards (0: none would show).
 int colNoteAdd(Collection *col, Note *n, const Notetype *nt, int64_t did);
+// The cards an edited note makes now that it has none of yet (a new cloze number, a field
+// filled): added, in did (0: the deck of its other cards). How many.
+int colNoteAddMissingCards(Collection *col, const Note *n, const Notetype *nt, int64_t did);
 // Adds the tag to the note if it isn't there.
 bool colNoteAddTag(Collection *col, int64_t nid, const char *tag);
 bool colNoteHasGuid(Collection *col, const char *guid, int64_t *nid);

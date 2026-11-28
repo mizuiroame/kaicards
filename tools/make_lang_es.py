@@ -346,6 +346,10 @@ PAIRS = {
     "Whether a note's other cards wait for the next day.": "Si las otras tarjetas de una nota esperan al día siguiente.",
     "With Y only": "Solo con Y",
     "Young": "Jóvenes",
+    "This note type has too many fields to edit here.": "Este tipo de nota tiene demasiados campos para editarlo aquí.",
+    "The note couldn't be deleted.": "No se pudo borrar la nota.",
+    "Saved, with 1 new card.": "Guardada, con 1 tarjeta nueva.",
+    "Saved, with %d new cards.": "Guardada, con %d tarjetas nuevas.",
 }
 
 

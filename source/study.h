@@ -62,6 +62,11 @@ bool studyAnswer(StudySession *s, const Card *card, StudyKind kind, int rating, 
 // Takes back the last answer: the card is shown again next. False if there is none.
 bool studyUndo(StudySession *s, int64_t *card_id);
 
+// The card shown (taken from its list by studyNext) goes back to be shown again: before an undo.
+void studyPutBack(StudySession *s, StudyKind kind);
+// A note was deleted: its answers can't be undone any more.
+void studyForgetNote(StudySession *s, int64_t nid);
+
 // Suspends (or unsuspends) a card, or buries it until tomorrow.
 bool studySetSuspended(Collection *col, int64_t cid, bool suspended);
 bool studyBury(Collection *col, int64_t cid);

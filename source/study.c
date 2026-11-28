@@ -140,11 +140,11 @@ static void spend(const Tree *t, int *left, int j, int root, int n)
 }
 
 // The decks of root's tree, in order: root, then its subdecks.
-static int treeOf(const Tree *t, int root, int *out)
+static int treeOf(const Tree *t, int root, int *out, int max)
 {
     int n = 0;
     out[n++] = root;
-    for (int j = root + 1; j < t->count && isUnder(t->decks[j].name, t->decks[root].name); j++)
+    for (int j = root + 1; j < t->count && n < max && isUnder(t->decks[j].name, t->decks[root].name); j++)
         out[n++] = j;
     return n;
 }
@@ -190,7 +190,9 @@ void studyUnburyIfNewDay(Collection *col, int64_t now)
     int64_t day = today(col, now);
     if (colMetaInt(col, "unburied", -1) == day)
         return;
-    colExec(col, "UPDATE cards SET queue = CASE type WHEN 0 THEN 0 WHEN 2 THEN 2 ELSE 1 END WHERE queue IN (-2, -3)");
+    // Learning cards go back by their due: a time (a step today) or a study day (a step of days).
+    colExec(col, "UPDATE cards SET queue = CASE type WHEN 0 THEN 0 WHEN 2 THEN 2 ELSE"
+                 " (CASE WHEN due < 1000000000 THEN 3 ELSE 1 END) END WHERE queue IN (-2, -3)");
     colSetMetaInt(col, "unburied", day);
 }
 
@@ -287,7 +289,7 @@ bool studyStart(StudySession *s, Collection *col, int64_t did, int64_t now)
     bool ok = root >= 0;
     if (ok) {
         int members[TREE_MAX];
-        int n = treeOf(&t, root, members);
+        int n = treeOf(&t, root, members, TREE_MAX);
         int64_t ids[TREE_MAX];
         for (int i = 0; i < n; i++)
             ids[i] = t.decks[members[i]].id;
@@ -515,8 +517,10 @@ bool studyAnswer(StudySession *s, const Card *card, StudyKind kind, int rating, 
         if (o->leech)
             colNoteAddTag(s->col, card->nid, "leech");
     }
-    colExec(s->col, ok ? "RELEASE answer" : "ROLLBACK TO answer");
+    if (ok && !colExec(s->col, "RELEASE answer"))  // The commit: a full card can refuse it.
+        ok = false;
     if (!ok) {
+        colExec(s->col, "ROLLBACK TO answer");
         colExec(s->col, "RELEASE answer");
         return false;
     }
@@ -536,8 +540,10 @@ bool studyUndo(StudySession *s, int64_t *card_id)
     if (s->undo_count == 0)
         return false;
     StudyUndo *u = &s->undo[--s->undo_count];
-    if (!colExec(s->col, "SAVEPOINT undo"))
+    if (!colExec(s->col, "SAVEPOINT undo")) {
+        s->undo_count++;
         return false;
+    }
     bool ok = colCardSave(s->col, &u->before) && colRevlogDelete(s->col, u->revlog_id);
     for (int i = 0; ok && i < u->buried_count; i++) {
         char sql[128];
@@ -547,20 +553,38 @@ bool studyUndo(StudySession *s, int64_t *card_id)
     }
     if (ok)
         countAnswer(s->col, u->before.did, s->today, u->kind == STUDY_NEW, u->before.queue == QUEUE_REVIEW, -1);
-    colExec(s->col, ok ? "RELEASE undo" : "ROLLBACK TO undo");
+    if (ok && !colExec(s->col, "RELEASE undo"))
+        ok = false;
     if (!ok) {
+        colExec(s->col, "ROLLBACK TO undo");
         colExec(s->col, "RELEASE undo");
+        s->undo_count++;  // Still there to undo.
         return false;
     }
-    if (u->kind == STUDY_NEW && s->new_at > 0)
-        s->new_at--;
-    else if (u->kind == STUDY_REVIEW && s->review_at > 0)
-        s->review_at--;
-    s->redo_first = u->before.id;
+    s->redo_first = u->before.id;  // Shown next; the card shown now goes back with studyPutBack.
     s->studied = s->studied > 0 ? s->studied - 1 : 0;
     if (card_id)
         *card_id = u->before.id;
     return true;
+}
+
+void studyPutBack(StudySession *s, StudyKind kind)
+{
+    if (kind == STUDY_NEW && s->new_at > 0)
+        s->new_at--;
+    else if (kind == STUDY_REVIEW && s->review_at > 0)
+        s->review_at--;
+    if (kind == STUDY_NEW)
+        s->since_new = 0;
+}
+
+void studyForgetNote(StudySession *s, int64_t nid)
+{
+    int kept = 0;
+    for (int i = 0; i < s->undo_count; i++)
+        if (s->undo[i].before.nid != nid)
+            s->undo[kept++] = s->undo[i];
+    s->undo_count = kept;
 }
 
 bool studySetSuspended(Collection *col, int64_t cid, bool suspended)

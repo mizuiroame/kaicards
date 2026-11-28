@@ -32,6 +32,11 @@ static bool useNotetype(App *app, int64_t id)
     Notetype nt;
     if (!colNotetypeGet(&app->col, id, &nt))
         return false;
+    if (nt.field_count > EDIT_FIELDS_MAX) {
+        notetypeFree(&nt);
+        appNotice(app, NOTICE_ERROR, T("This note type has too many fields to edit here."));
+        return false;
+    }
     if (app->editor_type_loaded)
         notetypeFree(&app->editor_type);
     app->editor_type = nt;
@@ -165,7 +170,10 @@ bool appEditorSave(App *app)
             app->editor_note.mod = 0;
             flds = tags = NULL;  // The note has them now.
             ok = colNoteSave(&app->col, &app->editor_note, &app->editor_type);
-            appNotice(app, ok ? NOTICE_DONE : NOTICE_ERROR, ok ? T("Saved.") : T("The note couldn't be saved."));
+            int added = ok ? colNoteAddMissingCards(&app->col, &app->editor_note, &app->editor_type, 0) : 0;
+            char msg[96];
+            snprintf(msg, sizeof(msg), added == 1 ? T("Saved, with 1 new card.") : T("Saved, with %d new cards."), added);
+            appNotice(app, ok ? NOTICE_DONE : NOTICE_ERROR, !ok ? T("The note couldn't be saved.") : added ? msg : T("Saved."));
             if (ok)
                 appCloseEditor(app);
         }

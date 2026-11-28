@@ -620,7 +620,10 @@ bool colNotetypeGet(Collection *col, int64_t id, Notetype *out)
         }
         sqlite3_finalize(st);
     }
-    return out->css && (out->field_count > 0 || out->kind == NOTETYPE_CLOZE);
+    if (out->css && (out->field_count > 0 || out->kind == NOTETYPE_CLOZE))
+        return true;
+    notetypeFree(out);  // Nothing half-read is left to the caller.
+    return false;
 }
 
 bool colNotetypeSave(Collection *col, const Notetype *nt)
@@ -821,6 +824,44 @@ int colNoteAdd(Collection *col, Note *n, const Notetype *nt, int64_t did)
     if (!ok)
         colExec(col, "RELEASE sp_add");
     return ok ? count : 0;
+}
+
+int colNoteAddMissingCards(Collection *col, const Note *n, const Notetype *nt, int64_t did)
+{
+    int ords[TEMPLATE_CARDS_MAX];
+    int count = templateCardOrds(nt, n->flds, ords, TEMPLATE_CARDS_MAX), added = 0;
+    if (did == 0) {  // Beside the note's other cards.
+        sqlite3_stmt *st = prepare(col, "SELECT did FROM cards WHERE nid = ? LIMIT 1");
+        if (st) {
+            sqlite3_bind_int64(st, 1, n->id);
+            did = sqlite3_step(st) == SQLITE_ROW ? sqlite3_column_int64(st, 0) : DEFAULT_DECK_ID;
+            sqlite3_finalize(st);
+        }
+    }
+    int64_t position = colNextNewPosition(col);
+    for (int i = 0; i < count; i++) {
+        sqlite3_stmt *st = prepare(col, "SELECT 1 FROM cards WHERE nid = ? AND ord = ?");
+        if (!st)
+            continue;
+        sqlite3_bind_int64(st, 1, n->id);
+        sqlite3_bind_int(st, 2, ords[i]);
+        bool there = sqlite3_step(st) == SQLITE_ROW;
+        sqlite3_finalize(st);
+        if (there)
+            continue;
+        Card c = {0};
+        c.id = colNewId(col, "cards");
+        c.nid = n->id;
+        c.did = did ? did : DEFAULT_DECK_ID;
+        c.ord = ords[i];
+        c.mod = (int64_t)time(NULL);
+        c.type = CARD_NEW;
+        c.queue = QUEUE_NEW;
+        c.due = position;
+        c.last_review = -1;
+        added += colCardSave(col, &c);
+    }
+    return added;
 }
 
 bool colNoteAddTag(Collection *col, int64_t nid, const char *tag)

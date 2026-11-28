@@ -43,9 +43,11 @@ static void drawCard(App *app)
             fontDrawCentered(FONT_REGULAR, 18, x + w / 2.0f, y + h / 2.0f, app->image_error, COLOR_ERROR);
         return;
     }
-    float iw = (float)gfxToFb(w), ih = (float)app->image.height * iw / (float)app->image.width;
+    float detail = app->image_detail > 0 ? app->image_detail : 1.0f;
+    float iw = (float)app->image.width / detail, ih = (float)app->image.height / detail;
     gfxSetClipRound(x, y, w, h, CARD_RADIUS);
-    gfxDrawImageScaledFb((float)gfxToFb(x), (float)gfxToFb(y) - (float)app->card_scroll, iw, ih, app->image.width,
+    float left = (float)gfxToFb(x) + ((float)gfxToFb(w) - iw) / 2.0f;  // A narrower card: centered.
+    gfxDrawImageScaledFb(left, (float)gfxToFb(y) - (float)app->card_scroll, iw, ih, app->image.width,
                          app->image.height, app->image.pixels);
     gfxResetClip();
     float view = (float)gfxToFb(h);

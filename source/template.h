@@ -53,3 +53,6 @@ typedef bool (*MediaLookup)(void *user, const char *name, char *path, size_t siz
 char *templateResolveMedia(const char *html, MediaLookup lookup, void *user);
 // The same for a note type's CSS: url("_font.woff2") to the file's path (a deck's own fonts).
 char *templateResolveCssUrls(const char *css, MediaLookup lookup, void *user);
+// The CSS files a note type's CSS @imports from the deck's media, put in its place (MuPDF reads no
+// @import). lookup gives a name's path inside media_dir. malloc'd.
+char *templateInlineImports(const char *css, MediaLookup lookup, void *user, const char *media_dir);

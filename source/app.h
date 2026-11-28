@@ -147,6 +147,7 @@ typedef struct {
     char intervals[4][16];
     RenderedSide side;     // The side shown (the answer has the question in it).
     CardImage image;
+    float image_detail;    // Its pixels per framebuffer pixel.
     char image_error[256];
     int card_scroll;       // Pixels of the card scrolled up.
     uint64_t shown_ns;     // When the question came, for the time taken.

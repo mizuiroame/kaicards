@@ -16,6 +16,10 @@
 const char *const COMPAT_CSS_AFTER =
     // Pictures inline, so a centered box centers them (MuPDF can't center a block with margins).
     "body.card img { display: inline; }\n"
+    // A summary keeps its box's color (MuPDF draws it black otherwise).
+    "body.card summary { color: inherit; display: block; }\n"
+    // Furigana left inline (a line mostly in another script): the reading raised, after its base.
+    "body.card ruby rt { vertical-align: super; }\n"
     // Furigana rows: the reading over its base, the row centered by the empty cells at its sides.
     "table.kc-furi { width: 100%; border-collapse: collapse; margin: 0; }\n"
     "table.kc-furi td { padding: 0; vertical-align: bottom; }\n"
@@ -118,6 +122,29 @@ static void rewriteBody(TextBuf *b, const char *body, size_t len)
         textBufStr(b, "; text-align: center");
 }
 
+// A rule's selector, without ":not([attribute...])": MuPDF drops a rule with :not() whole, and
+// such attributes are set by a deck's scripts, which don't run here, so the element never has it.
+static void addSelector(TextBuf *b, const char *s, const char *stop)
+{
+    while (s < stop) {
+        if (!strncasecmp(s, ":not([", 6)) {
+            const char *end = s + 6;
+            int depth = 1;  // The parenthesis of :not(.
+            while (end < stop && depth) {
+                depth += *end == '(';
+                depth -= *end == ')';
+                end++;
+            }
+            if (!depth) {
+                s = end;
+                continue;
+            }
+        }
+        textBufAdd(b, s, 1);
+        s++;
+    }
+}
+
 char *compatCss(const char *css)
 {
     TextBuf b;
@@ -134,7 +161,7 @@ char *compatCss(const char *css)
             textBufStr(&b, s);
             break;
         }
-        textBufAdd(&b, s, (size_t)(open - s + 1));
+        addSelector(&b, s, open + 1);
         if (inner && inner < close) {  // A block of rules (@media): its rules come next.
             s = open + 1;
             continue;

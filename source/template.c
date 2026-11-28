@@ -765,3 +765,69 @@ char *templateResolveCssUrls(const char *css, MediaLookup lookup, void *user)
     }
     return textBufTake(&b, NULL);
 }
+
+#define IMPORT_MAX_BYTES (2u * 1024u * 1024u)
+
+char *templateInlineImports(const char *css, MediaLookup lookup, void *user, const char *media_dir)
+{
+    TextBuf b;
+    textBufInit(&b, HTML_MAX);
+    const char *s = css ? css : "";
+    for (;;) {
+        const char *at = findNoCase(s, "@import");
+        if (!at) {
+            textBufStr(&b, s);
+            break;
+        }
+        textBufAdd(&b, s, (size_t)(at - s));
+        const char *end = strchr(at, ';');
+        if (!end) {
+            textBufStr(&b, at);
+            break;
+        }
+        // The file's name: in url("..."), or in quotes.
+        const char *q = at + 7;
+        while (q < end && *q != '"' && *q != '\'' && strncasecmp(q, "url(", 4) != 0)
+            q++;
+        if (q < end && !strncasecmp(q, "url(", 4))
+            q += 4;
+        while (q < end && (*q == ' ' || *q == '"' || *q == '\''))
+            q++;
+        const char *name_end = q;
+        while (name_end < end && *name_end != '"' && *name_end != '\'' && *name_end != ')')
+            name_end++;
+        char name[256], path[1024];
+        snprintf(name, sizeof(name), "%.*s", (int)(name_end - q), q);
+        bool inlined = false;
+        if (name[0] && !strstr(name, "://") && lookup(user, name, path, sizeof(path))) {
+            char full[1600];
+            snprintf(full, sizeof(full), "%s/%s", media_dir, path);
+            FILE *f = fopen(full, "rb");
+            if (f) {
+                // Read by its size: on the console a read past a file's end fails instead of stopping.
+                fseek(f, 0, SEEK_END);
+                long size = ftell(f);
+                fseek(f, 0, SEEK_SET);
+                size_t want = size > 0 && size <= (long)IMPORT_MAX_BYTES ? (size_t)size : 0;
+                char *text = malloc(want + 1);
+                size_t n = text && want ? fread(text, 1, want, f) : 0;
+                fclose(f);
+                if (text) {
+                    text[n] = 0;
+                    // Its own urls are names in the media folder too.
+                    char *resolved = templateResolveCssUrls(text, lookup, user);
+                    textBufStr(&b, "\n");
+                    textBufStr(&b, resolved ? resolved : text);
+                    textBufStr(&b, "\n");
+                    free(resolved);
+                    free(text);
+                    inlined = true;
+                }
+            }
+        }
+        if (!inlined)
+            textBufAdd(&b, at, (size_t)(end - at + 1));
+        s = end + 1;
+    }
+    return textBufTake(&b, NULL);
+}

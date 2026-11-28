@@ -422,3 +422,11 @@ void testCompat(void)
     CHECK(html && strcmp(html, "<b>plain</b> text") == 0);
     free(html);
 }
+
+void testCompatSelectors(void)
+{
+    // ":not([attr])" goes (the attribute is a script's, never set here); the rule stays.
+    char *css = compatCss(".front:not([visible=\"true\"]), .x :not(:first-child) { display: none; }");
+    CHECK(css && strstr(css, ".front, .x :not(:first-child) { display: none; }"));
+    free(css);
+}

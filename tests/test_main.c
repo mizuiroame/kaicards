@@ -15,6 +15,7 @@ int main(void)
     testSched();
     testTemplate();
     testCompat();
+    testCompatSelectors();
     testProto();
     testCollection();
     testStudy();

@@ -18,6 +18,7 @@
 #define CARD_MAX_SCREENS 3    // A card is drawn up to this many screens tall,
 #define CARD_MAX_PIXELS (12LL * 1000 * 1000)  // and never more pixels than this (48 MB).
 #define CARD_DETAIL_MAX 1.5f
+#define CARD_MAX_CSS_W 900.0f
 #define MAX_THINK_MS 60000    // Anki keeps at most a minute per answer.
 
 static int64_t nowSecs(void)
@@ -38,8 +39,7 @@ static int cardAreaWidth(void)
 void appScrollCard(App *app, int dy)
 {
     int view_px = gfxToFb(appCardAreaHeight());
-    // The card's height in framebuffer pixels (it was drawn image.width / gfxToFb(width) times finer).
-    int content = app->image.width ? (int)((long long)app->image.height * gfxToFb(cardAreaWidth()) / app->image.width) : 0;
+    int content = app->image_detail > 0 ? (int)((float)app->image.height / app->image_detail) : 0;  // Framebuffer pixels.
     int max = content - view_px;
     max = max < 0 ? 0 : max;
     app->card_scroll += gfxToFb(dy);
@@ -116,13 +116,20 @@ static void drawSide(App *app)
     CardContext c = {&nt, note.flds, note.tags, app->card_deck, app->card.ord, app->typed};
     bool ok = app->answer_shown ? templateAnswer(&c, &app->side) : templateQuestion(&c, &app->side);
     char *html = ok ? templateResolveMedia(app->side.html, lookupMedia, app) : NULL;
-    char *css = html ? templateResolveCssUrls(nt.css, lookupMedia, app) : NULL;  // A deck's own fonts.
+    char *imported = html ? templateInlineImports(nt.css, lookupMedia, app, app->col.media) : NULL;
+    char *css = imported ? templateResolveCssUrls(imported, lookupMedia, app) : NULL;  // A deck's own fonts.
+    free(imported);
     if (html) {
         int area_w = cardAreaWidth();
         // Sharp at the screen's resolution, up to CARD_DETAIL_MAX times 1080p's (a 4K TV gets 1.5).
         float detail = gfxDetail() > CARD_DETAIL_MAX ? CARD_DETAIL_MAX : gfxDetail();
-        int width = (int)((float)gfxToFb(area_w) * detail);
-        float css_w = (float)area_w * 100.0f / (float)prefsZoomPercent(app->prefs.card_zoom);
+        // Laid out at most CARD_MAX_CSS_W wide, as Anki's window is about: a deck's left-aligned
+        // text then reads in a column, centered on the screen.
+        float css_full = (float)area_w * 100.0f / (float)prefsZoomPercent(app->prefs.card_zoom);
+        float css_w = css_full < CARD_MAX_CSS_W ? css_full : CARD_MAX_CSS_W;
+        float scale = (float)gfxToFb(area_w) * detail / css_full;
+        int width = (int)(css_w * scale);
+        app->image_detail = detail;
         int tallest = (int)((float)gfxToFb(appCardAreaHeight()) * detail * CARD_MAX_SCREENS);
         if ((long long)tallest * width > CARD_MAX_PIXELS)
             tallest = (int)(CARD_MAX_PIXELS / width);
@@ -133,7 +140,7 @@ static void drawSide(App *app)
             .night = app->prefs.night,
             .media_dir = app->col.media,
             .width = width,
-            .scale = (float)width / css_w,
+            .scale = scale,
             .max_height = tallest,
             .background = app->prefs.night ? COLOR_CARD_NIGHT : 0xFFFFFFFFu,
         };

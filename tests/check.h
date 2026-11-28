@@ -28,4 +28,5 @@ void testCollection(void);
 void testStudy(void);
 void testImport(void);
 void testCompat(void);
+void testCompatSelectors(void);
 void testCardview(void);

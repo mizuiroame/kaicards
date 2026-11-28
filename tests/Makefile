@@ -12,7 +12,7 @@ CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -
 LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lm
 OBJDIR  := build
 
-TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c soundclip.c codecs_impl.c applog.c
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c
 TESTS   := test_main.c test_core.c test_collection.c test_cardview.c
 
 NOASLR  := setarch $$(uname -m) -R

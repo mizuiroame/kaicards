@@ -10,11 +10,14 @@
 #include <mupdf/ucdn.h>
 #include <webp/decode.h>
 
+#include "compat.h"
 #include "textbuf.h"
 
 #define STORE_BYTES (24u << 20)
 #define LAYOUT_TALL 60000.0f  // A card is laid out in a column this tall, then cut to what it fills.
 #define MARGIN_CSS 16.0f      // As a browser's body margin.
+#define ROW_CHAR_CSS_PX 36.0f  // A furigana row holds the card's width over this many CSS pixels per character.
+#define ROW_CHARS_MIN 8
 #define WEBP_MAX_BYTES (32L << 20)
 #define WEBP_MAX_PIXELS (16LL * 1000 * 1000)
 
@@ -154,17 +157,26 @@ void cardImageFree(CardImage *img)
 // The page: the base CSS, the deck's, and the side in a body with Anki's classes.
 static char *pageOf(const CardRender *r)
 {
+    // What MuPDF lacks (flexbox, grid, inline-block, ruby, web links), in terms it has (compat.h).
+    char *css = compatCss(r->css ? r->css : "");
+    float css_w = (float)r->width / r->scale;
+    int row_chars = (int)(css_w / ROW_CHAR_CSS_PX);
+    char *html = compatHtml(r->html ? r->html : "", row_chars < ROW_CHARS_MIN ? ROW_CHARS_MIN : row_chars);
     TextBuf b;
     textBufInit(&b, 16u << 20);
     textBufStr(&b, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>\n");
     textBufStr(&b, BASE_CSS);
-    textBufStr(&b, r->css ? r->css : "");
+    textBufStr(&b, css ? css : (r->css ? r->css : ""));
+    textBufStr(&b, "\n");
+    textBufStr(&b, COMPAT_CSS_AFTER);
     char body[160];
     snprintf(body, sizeof(body), "\n</style></head><body class=\"card card%d%s\"><div id=\"qa\">", r->card_ord + 1,
              r->night ? " nightMode night_mode" : "");
     textBufStr(&b, body);
-    textBufStr(&b, r->html ? r->html : "");
+    textBufStr(&b, html ? html : (r->html ? r->html : ""));
     textBufStr(&b, "</div></body></html>");
+    free(css);
+    free(html);
     return textBufTake(&b, NULL);
 }
 

@@ -379,3 +379,46 @@ void testProto(void)
     protoInit(&r, bad, sizeof(bad));
     CHECK(!protoNext(&r, &f));
 }
+
+#include "compat.h"
+
+void testCompat(void)
+{
+    // Flex and grid boxes that center become blocks that center their text; inline-block becomes inline.
+    char *css = compatCss(".a { display: flex; align-items: center; color: red; }\n"
+                          ".b { display:inline-block; }\n.c { display: grid; }\n"
+                          "@media screen { .d { display: inline-flex; justify-content: center } }");
+    CHECK(css && strstr(css, ".a { display: block; align-items: center; color: red; ; text-align: center}"));
+    CHECK(css && strstr(css, ".b { display: inline; }"));
+    CHECK(css && strstr(css, ".c { display: block; }") && !strstr(css, ".c { display: block; ; text-align"));
+    CHECK(css && strstr(css, ".d { display: inline; justify-content: center ; text-align: center}"));
+    free(css);
+    // Web links go; other links and text stay.
+    char *html = compatHtml("a <a href=\"https://jisho.org/x\" title=t>Kanji</a> b <a href=\"#top\">up</a>", 30);
+    CHECK(html && strcmp(html, "a  b <a href=\"#top\">up</a>") == 0);
+    free(html);
+    // Furigana: a centered table, the reading before its base, the bold reopened in its own cell.
+    html = compatHtml("<div><ruby>友達<rt>ともだち</rt></ruby>と<b>した</b>。</div>", 30);
+    CHECK(html && strstr(html, "<table class=\"kc-furi\">") && strstr(html, "<ruby><rt>ともだち</rt>友達</ruby>"));
+    CHECK(html && strstr(html, "<div><table") && strstr(html, "</table></div>"));
+    CHECK(html && strstr(html, "kc-side") && strstr(html, "<b>した</b>"));
+    free(html);
+    // A long sentence breaks into rows; a mostly Spanish line is left as it was.
+    char longer[2048] = "";
+    for (int i = 0; i < 12; i++)
+        strcat(longer, "<ruby>漢字<rt>かんじ</rt></ruby>です");
+    html = compatHtml(longer, 16);
+    int rows = 0;
+    for (const char *p = html; p && (p = strstr(p, "class=\"kc-furi\"")); p++)
+        rows++;
+    CHECK(rows >= 3);
+    free(html);
+    const char *spanish = "Verbo irregular, el otro es <ruby>来<rt>く</rt></ruby>る venir.";
+    html = compatHtml(spanish, 30);
+    CHECK(html && strcmp(html, spanish) == 0);
+    free(html);
+    // Without furigana nothing changes.
+    html = compatHtml("<b>plain</b> text", 30);
+    CHECK(html && strcmp(html, "<b>plain</b> text") == 0);
+    free(html);
+}

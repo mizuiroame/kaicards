@@ -27,4 +27,5 @@ void testProto(void);
 void testCollection(void);
 void testStudy(void);
 void testImport(void);
+void testCompat(void);
 void testCardview(void);

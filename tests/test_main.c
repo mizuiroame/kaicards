@@ -14,6 +14,7 @@ int main(void)
     testSteps();
     testSched();
     testTemplate();
+    testCompat();
     testProto();
     testCollection();
     testStudy();

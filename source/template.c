@@ -305,7 +305,9 @@ static void renderFurigana(TextBuf *b, const char *text, int mode)  // 0 furigan
             return;
         }
         const char *base = rubyBase(s, open);
-        textBufAdd(b, s, (size_t)(base - s));
+        // The space before a word with a reading only marks where it starts: Anki drops it (its
+        // filters match " ?base[reading]").
+        textBufAdd(b, s, (size_t)(base - s) - (base > s && base[-1] == ' ' ? 1 : 0));
         if (base < open && base[0] == ' ')
             base++;
         if (mode == 0) {

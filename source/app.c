@@ -16,6 +16,7 @@
 #include "daytime.h"
 #include "gfx.h"
 #include "keyboard_system.h"
+#include "applog.h"
 #include "lang.h"
 #include "sqlite3.h"
 #include "util.h"
@@ -405,6 +406,8 @@ void appInit(App *app, const char *folder)
     snprintf(app->folder, sizeof(app->folder), "%s", folder);
     snprintf(app->import_folder, sizeof(app->import_folder), "%s", KAICARDS_IMPORT_FOLDER);
     mkdir(app->import_folder, 0777);
+    appLogSetFolder(folder);
+    appLog("KaiCards %s starting", KAICARDS_VERSION);
     prefsDefaults(&app->prefs);
     char path[APP_FOLDER_MAX + 32];
     settingsPath(app, path, sizeof(path));

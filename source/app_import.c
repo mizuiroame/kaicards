@@ -121,8 +121,12 @@ static void *importMain(void *arg)
 
 void appStartImport(App *app, int index)
 {
-    if (index < 0 || index >= app->import_count || app->import_running || !app->col_open)
+    if (index < 0 || index >= app->import_count || app->import_running)
         return;
+    if (!app->col_open) {  // Said, not silent: the collection couldn't be opened at start.
+        appNotice(app, NOTICE_ERROR, T("The collection couldn't be opened. Is the SD card full or locked?"));
+        return;
+    }
     appStopStudy(app);
     snprintf(app->import_name, sizeof(app->import_name), "%s", app->import_files[index].name);
     snprintf(g_path, sizeof(g_path), "%s/%s", app->import_folder, app->import_name);

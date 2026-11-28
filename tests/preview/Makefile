@@ -11,7 +11,7 @@ SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 
 CFLAGS  := -std=gnu11 -O1 -g -Wall -Wextra -pthread -DKAICARDS_VERSION=\"preview\" \
            -DKAICARDS_IMPORT_FOLDER=\"import\" -I$(SRC) -I$(TP) -I$(TP)/sqlite -I$(OUT)
 CORE    := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c \
-           cardview.c soundclip.c codecs_impl.c search.c stats.c prefs.c
+           cardview.c soundclip.c codecs_impl.c search.c stats.c prefs.c applog.c
 UI_SRC  := gfx.c font.c image_impl.c lang.c languages.c notice.c touch.c kinetic.c input.c util.c approot.c theme.c \
            background.c ui.c ui_common.c ui_buttons.c ui_hit.c ui_notice.c ui_brand.c ui_review.c ui_panels.c ui_browse.c \
            app.c app_review.c app_editor.c app_import.c app_panels.c app_browse.c

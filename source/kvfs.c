@@ -10,6 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "applog.h"
 #include "sqlite3.h"
 
 #define KVFS_NAME "kaicards"
@@ -21,6 +22,7 @@ typedef struct {
     int fd;
     char path[KVFS_PATH_MAX];
     bool delete_on_close;
+    sqlite3_int64 size;  // Kept here: on the console a read past the end fails (EIO) instead of returning 0.
 } KvfsFile;
 
 static int kvClose(sqlite3_file *f)
@@ -37,15 +39,25 @@ static int kvClose(sqlite3_file *f)
 static int kvRead(sqlite3_file *f, void *buf, int amount, sqlite3_int64 offset)
 {
     KvfsFile *k = (KvfsFile *)f;
-    if (lseek(k->fd, (off_t)offset, SEEK_SET) != (off_t)offset)
+    // Only what the file has is asked for; the rest is zeros (a short read, as SQLite expects).
+    int wanted = offset >= k->size ? 0 : k->size - offset < amount ? (int)(k->size - offset) : amount;
+    if (wanted < amount)
+        memset((char *)buf + wanted, 0, (size_t)(amount - wanted));
+    if (wanted == 0)
+        return amount ? SQLITE_IOERR_SHORT_READ : SQLITE_OK;
+    if (lseek(k->fd, (off_t)offset, SEEK_SET) != (off_t)offset) {
+        appLog("kvfs: lseek for read at %lld failed in %s (errno %d)", (long long)offset, k->path, errno);
         return SQLITE_IOERR_READ;
+    }
     int done = 0;
-    while (done < amount) {
-        ssize_t n = read(k->fd, (char *)buf + done, (size_t)(amount - done));
+    while (done < wanted) {
+        ssize_t n = read(k->fd, (char *)buf + done, (size_t)(wanted - done));
         if (n < 0 && errno == EINTR)
             continue;
-        if (n < 0)
+        if (n < 0) {
+            appLog("kvfs: read %d at %lld failed in %s (errno %d)", amount, (long long)offset, k->path, errno);
             return SQLITE_IOERR_READ;
+        }
         if (n == 0)
             break;
         done += (int)n;
@@ -60,40 +72,57 @@ static int kvRead(sqlite3_file *f, void *buf, int amount, sqlite3_int64 offset)
 static int kvWrite(sqlite3_file *f, const void *buf, int amount, sqlite3_int64 offset)
 {
     KvfsFile *k = (KvfsFile *)f;
-    if (lseek(k->fd, (off_t)offset, SEEK_SET) != (off_t)offset)
+    if (lseek(k->fd, (off_t)offset, SEEK_SET) != (off_t)offset) {
+        appLog("kvfs: lseek for write at %lld failed in %s (errno %d)", (long long)offset, k->path, errno);
         return SQLITE_IOERR_WRITE;
+    }
     int done = 0;
     while (done < amount) {
         ssize_t n = write(k->fd, (const char *)buf + done, (size_t)(amount - done));
         if (n < 0 && errno == EINTR)
             continue;
-        if (n <= 0)
+        if (n <= 0) {
+            appLog("kvfs: write %d at %lld failed in %s (errno %d)", amount, (long long)offset, k->path, errno);
             return errno == ENOSPC ? SQLITE_FULL : SQLITE_IOERR_WRITE;
+        }
         done += (int)n;
     }
+    if (offset + amount > k->size)
+        k->size = offset + amount;
     return SQLITE_OK;
 }
 
 static int kvTruncate(sqlite3_file *f, sqlite3_int64 size)
 {
     KvfsFile *k = (KvfsFile *)f;
-    return ftruncate(k->fd, (off_t)size) == 0 ? SQLITE_OK : SQLITE_IOERR_TRUNCATE;
+    if (ftruncate(k->fd, (off_t)size) == 0) {
+        k->size = size;
+        return SQLITE_OK;
+    }
+    appLog("kvfs: truncate to %lld failed in %s (errno %d)", (long long)size, k->path, errno);
+    return SQLITE_IOERR_TRUNCATE;
 }
 
 static int kvSync(sqlite3_file *f, int flags)
 {
     (void)flags;
     KvfsFile *k = (KvfsFile *)f;
-    return fsync(k->fd) == 0 ? SQLITE_OK : SQLITE_IOERR_FSYNC;
+    if (fsync(k->fd) == 0)
+        return SQLITE_OK;
+    appLog("kvfs: sync failed in %s (errno %d)", k->path, errno);
+    return SQLITE_IOERR_FSYNC;
 }
 
 static int kvFileSize(sqlite3_file *f, sqlite3_int64 *size)
 {
     KvfsFile *k = (KvfsFile *)f;
     struct stat st;
-    if (fstat(k->fd, &st) != 0)
+    if (fstat(k->fd, &st) != 0) {
+        appLog("kvfs: fstat failed in %s (errno %d)", k->path, errno);
         return SQLITE_IOERR_FSTAT;
-    *size = (sqlite3_int64)st.st_size;
+    }
+    k->size = (sqlite3_int64)st.st_size;
+    *size = k->size;
     return SQLITE_OK;
 }
 
@@ -162,9 +191,13 @@ static int kvOpen(sqlite3_vfs *vfs, const char *name, sqlite3_file *f, int flags
     if (flags & SQLITE_OPEN_EXCLUSIVE)
         mode |= O_EXCL;
     k->fd = open(name, mode, 0644);
-    if (k->fd < 0)
+    if (k->fd < 0) {
+        appLog("kvfs: open %s (flags 0x%x) failed (errno %d)", name, (unsigned)flags, errno);
         return SQLITE_CANTOPEN;
+    }
     k->delete_on_close = (flags & SQLITE_OPEN_DELETEONCLOSE) != 0;
+    struct stat st;
+    k->size = fstat(k->fd, &st) == 0 ? (sqlite3_int64)st.st_size : 0;
     k->base.pMethods = &IO;
     if (out_flags)
         *out_flags = flags;
@@ -177,6 +210,7 @@ static int kvDelete(sqlite3_vfs *vfs, const char *name, int sync_dir)
     (void)sync_dir;
     if (remove(name) == 0 || errno == ENOENT)
         return SQLITE_OK;
+    appLog("kvfs: delete %s failed (errno %d)", name, errno);
     return SQLITE_IOERR_DELETE;
 }
 

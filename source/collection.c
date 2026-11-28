@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <time.h>
 
+#include "applog.h"
 #include "sqlite3.h"
 #include "template.h"
 
@@ -145,16 +146,29 @@ bool colOpen(Collection *col, const char *folder)
     mkdir(col->media, 0777);
     char path[COL_PATH_MAX + 32];
     snprintf(path, sizeof(path), "%s/collection.kaicards", folder);
-    if (sqlite3_open_v2(path, &col->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
+    int rc = sqlite3_open_v2(path, &col->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL);
+    if (rc != SQLITE_OK) {
+        appLog("collection: open %s: %d %s", path, rc, col->db ? sqlite3_errmsg(col->db) : "");
         sqlite3_close(col->db);
         col->db = NULL;
         return false;
     }
-    if (!colExec(col, "PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF;") ||
-        !colExec(col, SCHEMA) || !ensureDefaults(col)) {
+    const char *step = "pragmas";
+    bool ok = colExec(col, "PRAGMA journal_mode = TRUNCATE; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF;");
+    if (ok) {
+        step = "schema";
+        ok = colExec(col, SCHEMA);
+    }
+    if (ok) {
+        step = "defaults";
+        ok = ensureDefaults(col);
+    }
+    if (!ok) {
+        appLog("collection: %s failed: %d %s", step, sqlite3_extended_errcode(col->db), sqlite3_errmsg(col->db));
         colClose(col);
         return false;
     }
+    appLog("collection: open (%s)", path);
     col->rollover = (int)colMetaInt(col, "rollover", 4);
     return true;
 }

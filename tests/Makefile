@@ -12,7 +12,7 @@ CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -
 LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm
 OBJDIR  := build
 
-TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c soundclip.c codecs_impl.c
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c soundclip.c codecs_impl.c applog.c
 TESTS   := test_main.c test_core.c test_collection.c test_cardview.c
 
 NOASLR  := setarch $$(uname -m) -R
@@ -52,5 +52,5 @@ $(OBJDIR)/big.apkg: make_big_deck.py
 
 perf: $(OBJDIR)/big.apkg $(OBJDIR)/sqlite3.o
 	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite ../perf.c \
-		$(addprefix ../$(SRC)/,daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c search.c stats.c) \
+		$(addprefix ../$(SRC)/,daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c search.c stats.c applog.c) \
 		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm -pthread && ./perf big.apkg

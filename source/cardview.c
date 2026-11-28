@@ -30,7 +30,8 @@ static const char *const BASE_CSS =
     ".cloze-inactive { }\n"
     "img { max-width: 100%; }\n"
     "hr { border: 0; border-top: 1px solid #888888; margin: 12px 0; }\n"
-    "ruby rt { font-size: 50%; }\n"
+    "ruby rt { font-size: 55%; color: #888888; }\n"  // MuPDF has no ruby layout: the reading follows, small.
+    "table { margin-left: auto; margin-right: auto; }\n"
     ".kc-typebox { display: inline-block; min-width: 200px; border: 1px solid #888888; padding: 4px 10px;"
     " margin: 8px; font-family: monospace; }\n"
     ".kc-typed { font-family: monospace; margin: 8px; }\n"

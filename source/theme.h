@@ -10,8 +10,5 @@ extern Color g_accent;
 
 // An accent's name, in English for T() (out of range: the first).
 const char *themeAccentName(int accent);
-// Sets g_accent (out of range: the first, amber).
+// Sets g_accent (out of range: the first, cyan).
 void themeApply(int accent);
-// The network folder's, the book server's and the news' colors: 0 their own, else an accent + 1.
-extern Color g_network_color, g_server_color, g_news_color;
-void themeApplySources(int network, int server, int news);

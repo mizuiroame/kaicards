@@ -5,7 +5,7 @@
 #include <stdbool.h>
 
 #define SOUND_QUEUE_MAX 16
-#define SOUND_PATH_MAX 640
+#define SOUND_PATH_MAX 700
 
 bool soundInit(void);
 void soundExit(void);

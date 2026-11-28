@@ -1,5 +1,5 @@
 // Host stand-in for source/font_system.c. The console provides CJK fonts at
-// run time; for previews, KAIREADER_CJK_FONT may name a local TTF/TTC/OTF
+// run time; for previews, KAICARDS_CJK_FONT may name a local TTF/TTC/OTF
 // (it is read here and never added to the repository).
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@ static unsigned char *g_data;
 
 int fontSystemLoad(FontBlob *out, int max)
 {
-    const char *path = getenv("KAIREADER_CJK_FONT");
+    const char *path = getenv("KAICARDS_CJK_FONT");
     if (!path || max < 1)
         return 0;
     FILE *f = fopen(path, "rb");

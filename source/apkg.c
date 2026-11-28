@@ -12,6 +12,7 @@
 #include <zstd.h>
 
 #include "daytime.h"
+#include "lang.h"
 #include "proto.h"
 #include "sqlite3.h"
 
@@ -75,7 +76,7 @@ static bool fail(Import *im, const char *message)
 static bool report(Import *im, float fraction)
 {
     if (im->progress && !im->progress(im->user, fraction))
-        return fail(im, "Import cancelled.");
+        return fail(im, N_("Import cancelled."));
     return true;
 }
 
@@ -228,7 +229,7 @@ static bool openSource(Import *im)
     if (!data)
         data = readEntry(im, "collection.anki2", &size);
     if (!data)
-        return fail(im, "This file has no Anki collection in it.");
+        return fail(im, N_("This file has no Anki collection in it."));
     snprintf(im->temp, sizeof(im->temp), "%s/import.tmp", im->col->folder);
     bool ok = writeMaybeZstd(data, size, im->temp);
     free(data);
@@ -246,15 +247,15 @@ static bool openSource(Import *im)
         ok = fclose(f) == 0 && ok;
     }
     if (!ok)
-        return fail(im, "The deck couldn't be unpacked (is the SD card full?).");
+        return fail(im, N_("The deck couldn't be unpacked (is the SD card full?)."));
     if (sqlite3_open_v2(im->temp, &im->src, SQLITE_OPEN_READONLY, NULL) != SQLITE_OK)
-        return fail(im, "The deck's collection couldn't be opened.");
+        return fail(im, N_("The deck's collection couldn't be opened."));
     // Schema 18's names use Anki's own collation; any table with one can't be read without it.
     sqlite3_create_collation(im->src, "unicase", SQLITE_UTF8, NULL, compareUnicase);
     sqlite3_stmt *st = srcPrepare(im, "SELECT ver, crt FROM col");
     if (!st || sqlite3_step(st) != SQLITE_ROW) {
         sqlite3_finalize(st);
-        return fail(im, "The deck's collection couldn't be read.");
+        return fail(im, N_("The deck's collection couldn't be read."));
     }
     int ver = sqlite3_column_int(st, 0);
     int64_t crt = sqlite3_column_int64(st, 1);
@@ -351,12 +352,12 @@ static bool notetypes11(Import *im)
     sqlite3_stmt *st = srcPrepare(im, "SELECT models FROM col");
     if (!st || sqlite3_step(st) != SQLITE_ROW) {
         sqlite3_finalize(st);
-        return fail(im, "The deck's note types couldn't be read.");
+        return fail(im, N_("The deck's note types couldn't be read."));
     }
     json_t *models = json_loads((const char *)sqlite3_column_text(st, 0), 0, NULL);
     sqlite3_finalize(st);
     if (!models)
-        return fail(im, "The deck's note types couldn't be read.");
+        return fail(im, N_("The deck's note types couldn't be read."));
     const char *key;
     json_t *m;
     bool ok = true;
@@ -368,7 +369,7 @@ static bool notetypes11(Import *im)
         notetypeFree(&nt);
     }
     json_decref(models);
-    return ok || fail(im, "The deck's note types couldn't be saved.");
+    return ok || fail(im, N_("The deck's note types couldn't be saved."));
 }
 
 static bool readList18(Import *im, Notetype *nt)
@@ -416,7 +417,7 @@ static bool notetypes18(Import *im)
 {
     sqlite3_stmt *st = srcPrepare(im, "SELECT id, name, config FROM notetypes");
     if (!st)
-        return fail(im, "The deck's note types couldn't be read.");
+        return fail(im, N_("The deck's note types couldn't be read."));
     bool ok = true;
     while (sqlite3_step(st) == SQLITE_ROW) {
         Notetype nt;
@@ -436,7 +437,7 @@ static bool notetypes18(Import *im)
         notetypeFree(&nt);
     }
     sqlite3_finalize(st);
-    return ok || fail(im, "The deck's note types couldn't be saved.");
+    return ok || fail(im, N_("The deck's note types couldn't be saved."));
 }
 
 // --- Decks ---
@@ -455,12 +456,12 @@ static bool decks11(Import *im)
     sqlite3_stmt *st = srcPrepare(im, "SELECT decks FROM col");
     if (!st || sqlite3_step(st) != SQLITE_ROW) {
         sqlite3_finalize(st);
-        return fail(im, "The deck's decks couldn't be read.");
+        return fail(im, N_("The deck's decks couldn't be read."));
     }
     json_t *decks = json_loads((const char *)sqlite3_column_text(st, 0), 0, NULL);
     sqlite3_finalize(st);
     if (!decks)
-        return fail(im, "The deck's decks couldn't be read.");
+        return fail(im, N_("The deck's decks couldn't be read."));
     const char *key;
     json_t *d;
     json_object_foreach(decks, key, d)
@@ -477,7 +478,7 @@ static bool decks18(Import *im)
 {
     sqlite3_stmt *st = srcPrepare(im, "SELECT id, name, kind FROM decks");
     if (!st)
-        return fail(im, "The deck's decks couldn't be read.");
+        return fail(im, N_("The deck's decks couldn't be read."));
     while (sqlite3_step(st) == SQLITE_ROW) {
         const void *kind = sqlite3_column_blob(st, 2);
         ProtoReader r;
@@ -512,7 +513,7 @@ static bool notes(Import *im)
 {
     sqlite3_stmt *st = srcPrepare(im, "SELECT id, guid, mid, mod, tags, flds FROM notes");
     if (!st)
-        return fail(im, "The deck's notes couldn't be read.");
+        return fail(im, N_("The deck's notes couldn't be read."));
     sqlite3_stmt *count = srcPrepare(im, "SELECT count(*) FROM notes");
     int total = count && sqlite3_step(count) == SQLITE_ROW ? sqlite3_column_int(count, 0) : 1;
     sqlite3_finalize(count);
@@ -548,7 +549,7 @@ static bool notes(Import *im)
             ok = false;
     }
     sqlite3_finalize(st);
-    return ok || im->result->error[0] || fail(im, "The deck's notes couldn't be saved.");
+    return ok || im->result->error[0] || fail(im, N_("The deck's notes couldn't be saved."));
 }
 
 static int64_t lastReviewDay(Import *im, int64_t cid, json_t *data)
@@ -586,7 +587,7 @@ static bool cards(Import *im)
     sqlite3_stmt *st = srcPrepare(im, "SELECT id, nid, did, ord, mod, type, queue, due, ivl, factor, reps, lapses,"
                                       " left, odid, flags, data FROM cards ORDER BY nid, ord");
     if (!st)
-        return fail(im, "The deck's cards couldn't be read.");
+        return fail(im, N_("The deck's cards couldn't be read."));
     bool ok = true;
     int done = 0;
     while (ok && sqlite3_step(st) == SQLITE_ROW) {
@@ -652,7 +653,7 @@ static bool cards(Import *im)
             ok = false;
     }
     sqlite3_finalize(st);
-    return ok || im->result->error[0] || fail(im, "The deck's cards couldn't be saved.");
+    return ok || im->result->error[0] || fail(im, N_("The deck's cards couldn't be saved."));
 }
 
 // --- Media ---
@@ -689,7 +690,7 @@ static bool media(Import *im)
     unsigned char *list = decompressed(raw, size, &len);
     free(raw);
     if (!list)
-        return fail(im, "The deck's media list couldn't be read.");
+        return fail(im, N_("The deck's media list couldn't be read."));
     bool ok = true;
     if (len && list[0] == '{') {  // The older format: {"0": "name.jpg", ...}.
         json_t *map = json_loads((const char *)list, 0, NULL);
@@ -724,7 +725,7 @@ static bool media(Import *im)
         }
     }
     free(list);
-    return ok || im->result->error[0] || fail(im, "The deck's pictures and sounds couldn't be copied.");
+    return ok || im->result->error[0] || fail(im, N_("The deck's pictures and sounds couldn't be copied."));
 }
 
 static bool run(Import *im, const char *path)
@@ -738,11 +739,11 @@ static bool run(Import *im, const char *path)
         im->zip = NULL;
     }
     if (!im->zip)
-        return fail(im, "This file isn't an Anki deck (it can't be opened as one).");
+        return fail(im, N_("This file isn't an Anki deck (it can't be opened as one)."));
     if (!report(im, 0.02f) || !openSource(im) || !report(im, 0.08f))
         return false;
     if (!colExec(im->col, "BEGIN"))
-        return fail(im, "The collection couldn't be changed.");
+        return fail(im, N_("The collection couldn't be changed."));
     im->position_base = colNextNewPosition(im->col);
     bool ok = (im->schema == 18 ? notetypes18(im) : notetypes11(im)) && (im->schema == 18 ? decks18(im) : decks11(im)) &&
               notes(im) && cards(im);
@@ -751,7 +752,7 @@ static bool run(Import *im, const char *path)
         return false;
     }
     if (!colExec(im->col, "COMMIT"))
-        return fail(im, "The collection couldn't be saved.");
+        return fail(im, N_("The collection couldn't be saved."));
     // Media last, outside the transaction: a file already copied stays useful.
     return media(im) && report(im, 1.0f);
 }
@@ -766,7 +767,7 @@ bool importPackage(Collection *col, const char *path, ImportProgress progress, v
     im.result = out;
     im.ctx = fz_new_context(NULL, NULL, FZ_STORE_DEFAULT);
     if (!im.ctx)
-        return fail(&im, "Not enough memory to import.");
+        return fail(&im, N_("Not enough memory to import."));
     fz_set_warning_callback(im.ctx, quiet, NULL);  // The error it ends in is told in words of its own.
     fz_set_error_callback(im.ctx, quiet, NULL);
     bool ok = run(&im, path);

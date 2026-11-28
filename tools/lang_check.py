@@ -1,4 +1,4 @@
-"""KaiReader's translations: the texts the code asks for, against a language file.
+"""KaiCards' translations: the texts the code asks for, against a language file.
 
   python tools/lang_check.py data/lang_es.txt     what's missing, unused, or prints other placeholders
   python tools/lang_check.py --template           every text, as a new language file to fill in
@@ -88,7 +88,7 @@ def main():
     sys.stdout.reconfigure(encoding='utf-8')  # The texts aren't the console's code page.
     code = texts_in_code()
     if sys.argv[1:] == ['--template']:
-        print('# KaiReader in <language>. Each English line is followed by its translation;')
+        print('# KaiCards in <language>. Each English line is followed by its translation;')
         print('# keep %d, %s and the like as they are, in the same order. See source/lang.h.')
         print('language = <the language, in itself>\n')
         for text in sorted(code, key=str.lower):

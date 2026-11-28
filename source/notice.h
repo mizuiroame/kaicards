@@ -3,7 +3,7 @@
 // NOTICE_STACK are on screen, each for a while that depends on its length,
 // and past that the oldest leaves (sliding out to the side). Pure timing,
 // tested on the PC; each app draws the bubbles. The same file is in
-// KaiPlayer, KaiRadio, KaiVideo and KaiReader.
+// KaiPlayer, KaiRadio, KaiVideo, KaiReader and KaiCards.
 #pragma once
 
 #include <stdbool.h>

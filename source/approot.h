@@ -5,7 +5,7 @@
 //   sdmc:/switch/<App>.nro               -> sdmc:/switch/<app>/config
 // (a folder of its own, never files loose in sdmc:/switch). Without a usable
 // NRO path, the fixed folder used before (sdmc:/config/<app>).
-// The same file is in KaiPlayer, KaiRadio, KaiVideo and KaiReader.
+// The same file is in KaiPlayer, KaiRadio, KaiVideo, KaiReader and KaiCards.
 #pragma once
 
 #include <stdbool.h>

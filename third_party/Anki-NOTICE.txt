@@ -1,0 +1,13 @@
+KaiCards' scheduling (source/sched.c) is ported from Anki's
+rslib/src/scheduler/states (learning.rs, review.rs, relearning.rs, steps.rs,
+fuzz.rs), and its importer reads the file formats Anki defines
+(proto/anki/notetypes.proto, proto/anki/import_export.proto).
+
+Anki: Copyright Anki Software, LLC and contributors (as its source files say).
+https://github.com/ankitects/anki
+Licensed under the GNU Affero General Public License, version 3 or later,
+with portions contributed by Anki users licensed under the BSD-3 license.
+KaiCards is released under the same license (AGPL-3.0-or-later, ../LICENSE).
+
+"Anki" is the name of its makers' software. KaiCards is not affiliated with
+them; it only reads the decks Anki exports.

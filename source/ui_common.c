@@ -3,8 +3,11 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "ui_buttons.h"
 #include "ui_hit.h"
 #include "util.h"
+
+#include <string.h>
 
 #define BATTERY_LOW 15
 
@@ -47,7 +50,7 @@ int uiDrawStatus(const SysInfo *sys, bool clock_24h, int right, int y, Color tex
     return x;
 }
 
-void uiDrawHeader(const char *title)
+int uiDrawHeader(const char *title)
 {
     float cx = MARGIN + 10.0f, cy = 32.0f;
     gfxLine(cx - 8, cy - 8, cx + 8, cy + 8, 3.0f, COLOR_DIM);
@@ -55,32 +58,58 @@ void uiDrawHeader(const char *title)
     uiHitAdd(0, 0, MARGIN + 34, HEADER_H, HIT_EXIT, 0);
     int title_w = fontDraw(FONT_BOLD, 26, MARGIN + 34, 16, title, COLOR_ACCENT);
     uiHitAdd(MARGIN + 34, 0, title_w + 12, HEADER_H, HIT_MENU_BUTTON, 0);  // As + does: the menu.
+    return MARGIN + 34 + title_w;
 }
 
-void uiDrawStar(float cx, float cy, float r, Color color)
+int uiWrapLines(FontFace face, int px, const char *text, int w, char lines[][160], int max_lines)
 {
-    float px[10], py[10];
-    for (int i = 0; i < 10; i++) {  // Points and the notches between them, from the top.
-        double a = -M_PI / 2 + i * M_PI / 5;
-        float d = i % 2 ? r * 0.42f : r;
-        px[i] = cx + (float)cos(a) * d;
-        py[i] = cy + (float)sin(a) * d;
+    int n = 0;
+    const char *s = text;
+    while (*s && n < max_lines) {
+        while (*s == ' ')
+            s++;
+        size_t best = 0, i = 0;
+        char tmp[160];
+        while (s[i] && i < sizeof(tmp) - 1) {
+            const char *p = s + i;
+            utilNextCodePoint(&p);
+            size_t next = (size_t)(p - s);
+            if (next >= sizeof(tmp))
+                break;
+            memcpy(tmp, s, next);
+            tmp[next] = 0;
+            if (fontTextWidth(face, px, tmp) > w)
+                break;
+            i = next;
+            if (!s[i] || s[i] == ' ')
+                best = i;
+        }
+        if (!best || n == max_lines - 1)
+            best = i ? i : strlen(s) < sizeof(tmp) - 1 ? strlen(s) : sizeof(tmp) - 1;
+        snprintf(lines[n++], 160, "%.*s", (int)best, s);
+        s += best;
     }
-    for (int i = 0; i < 10; i++)
-        gfxTriangle(cx, cy, px[i], py[i], px[(i + 1) % 10], py[(i + 1) % 10], color);
+    return n;
 }
 
-void uiDrawOnCard(float cx, float cy, float r)
+void uiRowHighlight(int x, int y, int w, int h)
 {
-    gfxFillCircle((int)cx, (int)cy, (int)r, COLOR_ACCENT);
-    // The card, upright: its corner cut at the top right, its contacts' gaps at the top.
-    float w = r * 0.9f, h = r * 1.15f, x0 = cx - w / 2, y0 = cy - h / 2, cut = w * 0.32f;
-    gfxFillRect((int)x0, (int)(y0 + cut), (int)w, (int)(h - cut), COLOR_BG);
-    gfxFillRect((int)x0, (int)y0, (int)(w - cut), (int)cut + 1, COLOR_BG);
-    gfxTriangle(x0 + w - cut, y0, x0 + w - cut, y0 + cut + 1, x0 + w, y0 + cut + 1, COLOR_BG);
-    for (int i = 0; i < 3; i++)
-        gfxFillRect((int)(x0 + w * (0.18f + 0.2f * i)), (int)(y0 + 1), 1 + (int)(r * 0.06f), (int)(h * 0.28f),
-                    COLOR_ACCENT);
+    gfxFillRoundRect(x, y, w, h, 10, COLOR_SURFACE_HI);
+    gfxFillRect(x, y + 10, 3, h - 20, COLOR_ACCENT);
+}
+
+void uiDrawFooter(const char *help)
+{
+    int w = gfxLayoutWidth(), h = gfxLayoutHeight();
+    gfxFillRect(0, h - 56, w, 56, COLOR_BG);
+    uiDrawHelp(MARGIN, h - 56 + 28.0f, w - 2 * MARGIN, help);
+}
+
+void uiDim(void)
+{
+    int w = gfxLayoutWidth(), h = gfxLayoutHeight();
+    gfxBlendRect(0, 0, w, h, GFX_RGB(0, 0, 0), 150);
+    uiHitAdd(0, 0, w, h, HIT_OVERLAY_OUT, 0);
 }
 
 void uiDrawSpinner(float cx, float cy, float r, uint64_t now_ns, Color color)

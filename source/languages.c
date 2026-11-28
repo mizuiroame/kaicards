@@ -18,14 +18,7 @@ static bool hasExtension(const char *name, const char *ext)
 }
 
 // data/lang_*.txt, in the app.
-#include "lang_de_txt.h"
 #include "lang_es_txt.h"
-#include "lang_fr_txt.h"
-#include "lang_it_txt.h"
-#include "lang_ja_txt.h"
-#include "lang_ko_txt.h"
-#include "lang_pt_txt.h"
-#include "lang_zh_txt.h"
 
 #define FILE_MAX (1024 * 1024)  // A language file larger than this isn't one.
 #define PATH_MAX_LEN 600
@@ -45,10 +38,7 @@ static const struct {
     const uint8_t *text;
     size_t size;
 } BUILT_IN[] = {
-    {"es", lang_es_txt, lang_es_txt_size}, {"fr", lang_fr_txt, lang_fr_txt_size},
-    {"it", lang_it_txt, lang_it_txt_size}, {"pt", lang_pt_txt, lang_pt_txt_size},
-    {"de", lang_de_txt, lang_de_txt_size}, {"ja", lang_ja_txt, lang_ja_txt_size},
-    {"zh", lang_zh_txt, lang_zh_txt_size}, {"ko", lang_ko_txt, lang_ko_txt_size},
+    {"es", lang_es_txt, lang_es_txt_size},
 };
 
 static Language g_list[LANGUAGES_MAX];

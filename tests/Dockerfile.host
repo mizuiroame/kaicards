@@ -1,0 +1,9 @@
+# The host tests and previews: KaiReader's image (MuPDF built for the PC, the
+# same version as on the console) with zstd added, and Python's zstandard for
+# the made-up decks (make_fixtures.py), and the official anki library (26.9.4,
+# AGPL-3.0) that writes them in the real formats.
+#   docker build -t kaicards-host -f tests/Dockerfile.host tests
+FROM kaireader-host:latest
+RUN apt-get update && apt-get install -y --no-install-recommends libzstd-dev python3-pip \
+ && pip3 install --break-system-packages zstandard==0.23.0 anki==26.9.4 \
+ && rm -rf /var/lib/apt/lists/*

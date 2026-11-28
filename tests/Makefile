@@ -1,0 +1,46 @@
+# Host builds of the tests, with sanitizers, in the kaicards-host image.
+#   make -C tests run        unit tests (with the real Anki files of make_fixtures.py)
+#   make -C tests coverage   the same, then line coverage per file
+CC      ?= gcc
+SRC     := ../source
+TP      := ../third_party
+SAN     := -fsanitize=address,undefined -fno-omit-frame-pointer
+# SQLite as on the console: KaiCards' own VFS (kvfs.c), no threads, temporary tables in memory.
+SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION \
+                -DSQLITE_OMIT_WAL -DSQLITE_DEFAULT_MEMSTATUS=0
+CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP)/sqlite $(SAN)
+LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm
+OBJDIR  := build
+
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c
+TESTS   := test_main.c test_core.c test_collection.c
+
+NOASLR  := setarch $$(uname -m) -R
+
+.PHONY: run coverage clean fixtures
+
+run: $(OBJDIR)/test_main fixtures
+	rm -rf /tmp/kaicards_test && mkdir -p /tmp/kaicards_test
+	cd $(OBJDIR) && $(NOASLR) ./test_main
+
+fixtures: $(OBJDIR)/fixtures/latest.apkg
+
+$(OBJDIR)/fixtures/latest.apkg: make_fixtures.py
+	@mkdir -p $(OBJDIR)/fixtures
+	python3 make_fixtures.py $(OBJDIR)/fixtures
+
+coverage: run
+	cd $(OBJDIR) && gcov -n *.gcda 2>/dev/null | grep -A1 "File '.*source/" | grep -v "^--"
+
+$(OBJDIR)/sqlite3.o: $(TP)/sqlite/sqlite3.c
+	@mkdir -p $(OBJDIR)
+	$(CC) -O1 -g $(SQLITE_FLAGS) -c $< -o $@
+
+$(OBJDIR)/test_main: $(TESTS) check.h $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o
+	@mkdir -p $(OBJDIR)
+	cd $(OBJDIR) && $(CC) $(CFLAGS) --coverage -I../$(SRC) -I../$(TP)/sqlite \
+		$(addprefix ../,$(TESTS)) $(addprefix ../$(SRC)/,$(TESTED)) sqlite3.o \
+		-o test_main $(LDFLAGS) --coverage
+
+clean:
+	rm -rf $(OBJDIR)

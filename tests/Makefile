@@ -44,3 +44,13 @@ $(OBJDIR)/test_main: $(TESTS) check.h $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/s
 
 clean:
 	rm -rf $(OBJDIR)
+
+# Timing on a big made-up deck (not part of run): make perf
+$(OBJDIR)/big.apkg: make_big_deck.py
+	@mkdir -p $(OBJDIR)
+	python3 make_big_deck.py $@ 10000 2000
+
+perf: $(OBJDIR)/big.apkg $(OBJDIR)/sqlite3.o
+	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite ../perf.c \
+		$(addprefix ../$(SRC)/,daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c search.c stats.c) \
+		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm -pthread && ./perf big.apkg

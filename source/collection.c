@@ -1072,18 +1072,22 @@ static void mediaFileName(const char *name, unsigned attempt, char *out, size_t 
             for (size_t i = 0; dot[i]; i++)
                 ext[i] = (char)tolower((unsigned char)dot[i]);
     }
-    snprintf(out, size, "%016llx%s", (unsigned long long)h, ext);
+    // In one of 256 folders by its first two digits: thousands of files in one folder are slow on the SD card.
+    snprintf(out, size, "%02x/%016llx%s", (unsigned)(h >> 56), (unsigned long long)h, ext);
 }
 
 bool colMediaAdd(Collection *col, const char *name, char *file, size_t size)
 {
     char existing[COL_PATH_MAX + 160];
     if (colMediaPath(col, name, existing, sizeof(existing))) {
-        snprintf(file, size, "%s", strrchr(existing, '/') + 1);
+        snprintf(file, size, "%s", existing + strlen(col->media) + 1);  // Its path inside the media folder.
         return true;
     }
     for (unsigned attempt = 0; attempt < 16; attempt++) {
         mediaFileName(name, attempt, file, size);
+        char folder[COL_PATH_MAX + 8];
+        snprintf(folder, sizeof(folder), "%s/%.2s", col->media, file);
+        mkdir(folder, 0777);
         sqlite3_stmt *st = prepare(col, "INSERT INTO media(name, file) VALUES(?, ?)");
         if (!st)
             return false;

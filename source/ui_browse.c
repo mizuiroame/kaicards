@@ -40,7 +40,11 @@ void uiDrawBrowse(App *app)
     fontDrawMiddle(FONT_REGULAR, 19, sx + 50, SEARCH_TOP + SEARCH_H / 2.0f, app->search, COLOR_TEXT);
     gfxResetClip();
     char count[64];
-    snprintf(count, sizeof(count), app->browse_count == 1 ? T("1 card") : T("%d cards"), app->browse_count);
+    snprintf(count, sizeof(count),
+             app->browse_count >= SEARCH_MAX_RESULTS ? T("The first %d cards")
+             : app->browse_count == 1                ? T("1 card")
+                                                     : T("%d cards"),
+             app->browse_count);
     int cw = fontTextWidth(FONT_REGULAR, 17, count);
     fontDrawMiddle(FONT_REGULAR, 17, sx + sw - 18 - cw, SEARCH_TOP + SEARCH_H / 2.0f, count, COLOR_DIM);
     uiHitAdd(sx, SEARCH_TOP, sw, SEARCH_H, HIT_SEARCH, 0);

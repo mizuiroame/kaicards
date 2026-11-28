@@ -350,6 +350,7 @@ PAIRS = {
     "The note couldn't be deleted.": "No se pudo borrar la nota.",
     "Saved, with 1 new card.": "Guardada, con 1 tarjeta nueva.",
     "Saved, with %d new cards.": "Guardada, con %d tarjetas nuevas.",
+    "The first %d cards": "Las primeras %d tarjetas",
 }
 
 

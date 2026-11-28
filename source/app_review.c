@@ -55,8 +55,8 @@ static bool lookupMedia(void *user, const char *name, char *path, size_t size)
     char full[COL_PATH_MAX + 160];
     if (!colMediaPath(&app->col, name, full, sizeof(full)))
         return false;
-    const char *base = strrchr(full, '/');
-    snprintf(path, size, "%s", base ? base + 1 : full);
+    size_t root = strlen(app->col.media);
+    snprintf(path, size, "%s", strncmp(full, app->col.media, root) == 0 ? full + root + 1 : full);  // "ab/....png"
     return true;
 }
 

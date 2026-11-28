@@ -767,6 +767,10 @@ static bool mediaList(Import *im)
         ProtoReader r;
         ProtoField f;
         protoInit(&r, list, len);
+        int total = 0;  // Counted first, for the progress bar.
+        while (protoNext(&r, &f))
+            total += f.number == 1 && f.wire == 2;
+        protoInit(&r, list, len);
         int index = 0;
         while (ok && protoNext(&r, &f)) {
             if (f.number != 1 || f.wire != 2)
@@ -777,7 +781,7 @@ static bool mediaList(Import *im)
             snprintf(zip_name, sizeof(zip_name), "%llu", (unsigned long long)zip_index);
             ok = name && copyMedia(im, zip_name, name);
             free(name);
-            if (++index % 20 == 0 && !report(im, 0.8f + 0.19f * (float)(index % 1000) / 1000.0f))
+            if (++index % 20 == 0 && !report(im, 0.8f + 0.19f * (float)index / (float)(total ? total : 1)))
                 ok = false;
         }
     }

@@ -894,3 +894,6 @@ Guardada, con 1 tarjeta nueva.
 
 Saved, with %d new cards.
 Guardada, con %d tarjetas nuevas.
+
+The first %d cards
+Las primeras %d tarjetas

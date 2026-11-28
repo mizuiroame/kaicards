@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.jpg binary
+*.ttf binary
+*.png binary
+*.apkg binary

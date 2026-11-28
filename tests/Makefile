@@ -8,12 +8,12 @@ SAN     := -fsanitize=address,undefined -fno-omit-frame-pointer
 # SQLite as on the console: KaiCards' own VFS (kvfs.c), no threads, temporary tables in memory.
 SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION \
                 -DSQLITE_OMIT_WAL -DSQLITE_DEFAULT_MEMSTATUS=0
-CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP)/sqlite $(SAN)
+CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP) -I$(TP)/sqlite $(SAN)
 LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm
 OBJDIR  := build
 
-TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c
-TESTS   := test_main.c test_core.c test_collection.c
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c soundclip.c codecs_impl.c
+TESTS   := test_main.c test_core.c test_collection.c test_cardview.c
 
 NOASLR  := setarch $$(uname -m) -R
 
@@ -38,7 +38,7 @@ $(OBJDIR)/sqlite3.o: $(TP)/sqlite/sqlite3.c
 
 $(OBJDIR)/test_main: $(TESTS) check.h $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o
 	@mkdir -p $(OBJDIR)
-	cd $(OBJDIR) && $(CC) $(CFLAGS) --coverage -I../$(SRC) -I../$(TP)/sqlite \
+	cd $(OBJDIR) && $(CC) $(CFLAGS) --coverage -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite \
 		$(addprefix ../,$(TESTS)) $(addprefix ../$(SRC)/,$(TESTED)) sqlite3.o \
 		-o test_main $(LDFLAGS) --coverage
 

@@ -4,6 +4,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <time.h>
 
 #include "app.h"
@@ -55,6 +57,15 @@ static bool lookupMedia(void *user, const char *name, char *path, size_t size)
     char full[COL_PATH_MAX + 160];
     if (!colMediaPath(&app->col, name, full, sizeof(full)))
         return false;
+    size_t len = strlen(full);
+    if (len > 5 && strcasecmp(full + len - 5, ".webp") == 0) {  // MuPDF can't read WebP: a PNG beside it, made once.
+        char png[COL_PATH_MAX + 170];
+        snprintf(png, sizeof(png), "%s.png", full);
+        struct stat st;
+        if (stat(png, &st) != 0 && !cardviewWebpToPng(full, png))
+            return false;
+        snprintf(full, sizeof(full), "%s", png);
+    }
     size_t root = strlen(app->col.media);
     snprintf(path, size, "%s", strncmp(full, app->col.media, root) == 0 ? full + root + 1 : full);  // "ab/....png"
     return true;
@@ -105,6 +116,7 @@ static void drawSide(App *app)
     CardContext c = {&nt, note.flds, note.tags, app->card_deck, app->card.ord, app->typed};
     bool ok = app->answer_shown ? templateAnswer(&c, &app->side) : templateQuestion(&c, &app->side);
     char *html = ok ? templateResolveMedia(app->side.html, lookupMedia, app) : NULL;
+    char *css = html ? templateResolveCssUrls(nt.css, lookupMedia, app) : NULL;  // A deck's own fonts.
     if (html) {
         int area_w = cardAreaWidth();
         // Sharp at the screen's resolution, up to CARD_DETAIL_MAX times 1080p's (a 4K TV gets 1.5).
@@ -116,7 +128,7 @@ static void drawSide(App *app)
             tallest = (int)(CARD_MAX_PIXELS / width);
         CardRender r = {
             .html = html,
-            .css = nt.css,
+            .css = css ? css : nt.css,
             .card_ord = nt.kind == NOTETYPE_CLOZE ? 0 : app->card.ord,
             .night = app->prefs.night,
             .media_dir = app->col.media,
@@ -128,6 +140,7 @@ static void drawSide(App *app)
         if (!cardviewRender(&r, &app->image, app->image_error, sizeof(app->image_error)))
             appNotice(app, NOTICE_ERROR, app->image_error);
         free(html);
+        free(css);
     }
     collectSounds(app);
     if (app->prefs.autoplay && app->sound_count)

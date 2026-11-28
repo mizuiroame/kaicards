@@ -100,9 +100,9 @@ PAIRS = {
         "Las tarjetas estudiadas antes de esta hora cuentan para el día anterior, como en Anki (4 a. m.).",
     "Cards studied now: %d.": "Tarjetas estudiadas ahora: %d.",
     "Clock": "Reloj",
-    "Collection: SQLite (public domain). Decks: Zstandard (BSD) and Jansson (MIT). Sounds: dr_mp3, dr_wav and "
+    "Collection: SQLite (public domain). Decks: Zstandard (BSD), Jansson (MIT) and libwebp (BSD). Sounds: dr_mp3, dr_wav and "
     "stb_vorbis (public domain). Text: Noto Sans (SIL OFL 1.1) and the console's fonts. Also libnx, libounce and Mesa.":
-        "Colección: SQLite (dominio público). Mazos: Zstandard (BSD) y Jansson (MIT). Sonidos: dr_mp3, dr_wav y "
+        "Colección: SQLite (dominio público). Mazos: Zstandard (BSD), Jansson (MIT) y libwebp (BSD). Sonidos: dr_mp3, dr_wav y "
         "stb_vorbis (dominio público). Texto: Noto Sans (SIL OFL 1.1) y las fuentes de la consola. También libnx, "
         "libounce y Mesa.",
     "Congratulations! You have finished this deck for now.": "¡Felicidades! Terminaste este mazo por ahora.",

@@ -47,5 +47,7 @@ typedef struct {
 
 bool cardviewRender(const CardRender *r, CardImage *out, char *error, size_t error_size);
 void cardImageFree(CardImage *img);
+// A WebP picture (which MuPDF can't read) written as a PNG, for cards to show. False if it can't be read.
+bool cardviewWebpToPng(const char *webp_path, const char *png_path);
 // Frees MuPDF's context (at exit).
 void cardviewExit(void);

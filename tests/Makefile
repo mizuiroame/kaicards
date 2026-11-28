@@ -9,7 +9,7 @@ SAN     := -fsanitize=address,undefined -fno-omit-frame-pointer
 SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION \
                 -DSQLITE_OMIT_WAL -DSQLITE_DEFAULT_MEMSTATUS=0
 CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP) -I$(TP)/sqlite $(SAN)
-LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm
+LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lm
 OBJDIR  := build
 
 TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c soundclip.c codecs_impl.c applog.c
@@ -53,4 +53,4 @@ $(OBJDIR)/big.apkg: make_big_deck.py
 perf: $(OBJDIR)/big.apkg $(OBJDIR)/sqlite3.o
 	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite ../perf.c \
 		$(addprefix ../$(SRC)/,daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c search.c stats.c applog.c) \
-		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lm -pthread && ./perf big.apkg
+		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lm -pthread && ./perf big.apkg

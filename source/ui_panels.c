@@ -32,7 +32,7 @@ static int drawAboutText(int x, int y, int w, bool draw)
           "files, review with FSRS or SM-2, add and edit notes. Free software under the GNU AGPL 3.0."),
         T("Scheduling ported from Anki (AGPL 3.0) and FSRS from fsrs-rs (Open Spaced Repetition, BSD 3-Clause). "
           "Cards drawn by MuPDF (Artifex, AGPL 3.0), with FreeType, HarfBuzz, Gumbo, libjpeg, OpenJPEG and zlib."),
-        T("Collection: SQLite (public domain). Decks: Zstandard (BSD) and Jansson (MIT). Sounds: dr_mp3, dr_wav and "
+        T("Collection: SQLite (public domain). Decks: Zstandard (BSD), Jansson (MIT) and libwebp (BSD). Sounds: dr_mp3, dr_wav and "
           "stb_vorbis (public domain). Text: Noto Sans (SIL OFL 1.1) and the console's fonts. Also libnx, libounce and Mesa."),
         T("Not affiliated with Anki's makers, nor with Nintendo. \"Anki\" is their name: KaiCards only reads "
           "the decks it makes. Add-ons and card scripts (JavaScript) don't run here."),

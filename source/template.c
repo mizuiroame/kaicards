@@ -731,3 +731,35 @@ char *templateResolveMedia(const char *html, MediaLookup lookup, void *user)
     }
     return textBufTake(&b, NULL);
 }
+
+char *templateResolveCssUrls(const char *css, MediaLookup lookup, void *user)
+{
+    TextBuf b;
+    textBufInit(&b, HTML_MAX);
+    const char *s = css ? css : "";
+    for (;;) {
+        const char *url = findNoCase(s, "url(");
+        if (!url) {
+            textBufStr(&b, s);
+            break;
+        }
+        const char *v = url + 4;
+        while (*v == ' ')
+            v++;
+        char quote = (*v == '"' || *v == '\'') ? *v : 0;
+        const char *start = quote ? v + 1 : v;
+        const char *end = start;
+        while (*end && (quote ? *end != quote : *end != ')'))
+            end++;
+        textBufAdd(&b, s, (size_t)(start - s));
+        char name[512], path[1024];
+        size_t len = (size_t)(end - start);
+        snprintf(name, sizeof(name), "%.*s", (int)(len < sizeof(name) ? len : sizeof(name) - 1), start);
+        if (!strstr(name, "://") && strncmp(name, "data:", 5) != 0 && lookup(user, name, path, sizeof(path)))
+            textBufStr(&b, path);
+        else
+            textBufAdd(&b, start, len);
+        s = end;
+    }
+    return textBufTake(&b, NULL);
+}

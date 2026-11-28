@@ -24,6 +24,7 @@ The license texts are in `third_party/`.
 | libarchive, Expat, XZ (liblzma), LZ4, bzip2 | Linked with MuPDF on the console | Their own (`third_party/`) |
 | SQLite 3.54.1 | The collection | Public domain (`SQLite-public-domain.txt`) |
 | Zstandard | Anki's compressed files | BSD (`zstd-BSD.txt`) |
+| libwebp (Google) | WebP pictures in cards | BSD 3-Clause (`libwebp-BSD-3-Clause.txt`) |
 | Jansson | Anki's older JSON | MIT (`Jansson-MIT.txt`) |
 | dr_mp3, dr_wav, stb_vorbis, stb_image, stb_truetype | Sounds, pictures, fonts | Public domain / MIT-0 (in the files) |
 | Noto Sans | The app's text | SIL OFL 1.1 (`NotoSans-OFL.txt`) |

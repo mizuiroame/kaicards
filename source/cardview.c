@@ -8,12 +8,15 @@
 
 #include <mupdf/fitz.h>
 #include <mupdf/ucdn.h>
+#include <webp/decode.h>
 
 #include "textbuf.h"
 
 #define STORE_BYTES (24u << 20)
 #define LAYOUT_TALL 60000.0f  // A card is laid out in a column this tall, then cut to what it fills.
 #define MARGIN_CSS 16.0f      // As a browser's body margin.
+#define WEBP_MAX_BYTES (32L << 20)
+#define WEBP_MAX_PIXELS (16LL * 1000 * 1000)
 
 static fz_context *g_ctx;
 static CardFont g_fonts[CARD_FONT_COUNT];
@@ -292,5 +295,62 @@ static bool renderOnce(const CardRender *r, CardImage *out, char *error, size_t 
         ok = false;
     }
     free(page);
+    return ok;
+}
+
+bool cardviewWebpToPng(const char *webp_path, const char *png_path)
+{
+    if (!ensureContext())
+        return false;
+    FILE *f = fopen(webp_path, "rb");
+    if (!f)
+        return false;
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *data = size > 0 && size < WEBP_MAX_BYTES ? malloc((size_t)size) : NULL;
+    bool ok = data && fread(data, 1, (size_t)size, f) == (size_t)size;
+    fclose(f);
+    int w = 0, h = 0;
+    uint8_t *rgba = ok ? WebPDecodeRGBA(data, (size_t)size, &w, &h) : NULL;
+    free(data);
+    if (!rgba || w <= 0 || h <= 0 || (long long)w * h > WEBP_MAX_PIXELS) {
+        WebPFree(rgba);
+        return false;
+    }
+    fz_context *ctx = g_ctx;
+    fz_pixmap *pix = NULL;
+    char part[1100];
+    snprintf(part, sizeof(part), "%s.part", png_path);
+    ok = false;
+    fz_var(pix);
+    fz_var(ok);
+    fz_try(ctx)
+    {
+        pix = fz_new_pixmap(ctx, fz_device_rgb(ctx), w, h, NULL, 1);
+        unsigned char *s = fz_pixmap_samples(ctx, pix);
+        for (int i = 0; i < w * h; i++) {  // MuPDF keeps colors premultiplied by alpha.
+            unsigned a = rgba[i * 4 + 3];
+            s[i * 4 + 0] = (unsigned char)(rgba[i * 4 + 0] * a / 255);
+            s[i * 4 + 1] = (unsigned char)(rgba[i * 4 + 1] * a / 255);
+            s[i * 4 + 2] = (unsigned char)(rgba[i * 4 + 2] * a / 255);
+            s[i * 4 + 3] = (unsigned char)a;
+        }
+        fz_save_pixmap_as_png(ctx, pix, part);
+        ok = true;
+    }
+    fz_always(ctx)
+    {
+        fz_drop_pixmap(ctx, pix);
+    }
+    fz_catch(ctx)
+    {
+        ok = false;
+    }
+    WebPFree(rgba);
+    if (ok)
+        ok = rename(part, png_path) == 0;
+    if (!ok)
+        remove(part);
     return ok;
 }

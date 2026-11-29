@@ -1,5 +1,5 @@
-# Builds KaiCards.nro with the kaireader-devkit Docker image (KaiReader's: the
-# KaiRadio image plus MuPDF, from mupdf/Dockerfile).
+# Builds KaiCards.nro with the kaicards-devkit Docker image (the KaiRadio image
+# plus MuPDF with KaiCards' patch, from mupdf/Dockerfile).
 #   .\build.ps1           build the .nro
 #   .\build.ps1 test      run the host tests (kaicards-host image, tests/Dockerfile.host)
 #   .\build.ps1 preview   render the screens to tests\preview\build\shots\*.png
@@ -8,13 +8,13 @@ param([ValidateSet('nro', 'test', 'preview', 'clean')][string]$Target = 'nro')
 
 $ErrorActionPreference = 'Stop'
 $project = $PSScriptRoot
-$devkit = 'kaireader-devkit'
+$devkit = 'kaicards-devkit'
 $host_image = 'kaicards-host'
 
 foreach ($image in @($devkit, $host_image)) {
     docker image inspect $image *> $null
     if ($LASTEXITCODE -ne 0) {
-        throw "Docker image '$image' not found. Build it with: docker build -t $devkit mupdf; docker build -t $host_image -f tests/Dockerfile.host tests (it starts from kaireader-host)"
+        throw "Docker image '$image' not found. Build it with: docker build -t $devkit mupdf; docker build -t $host_image -f tests/Dockerfile.host ."
     }
 }
 

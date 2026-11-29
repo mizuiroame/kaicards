@@ -107,7 +107,7 @@ int main(int argc, char **argv)
             printf("card %d %s: %d sounds, html %zu bytes%s\n", i, side ? "answer" : "question", rs.sound_count,
                    strlen(rs.html), strstr(nt.css, "@font-face") ? " (CSS has @font-face)" : "");
             CardRender cr = {html, css, nt.kind == NOTETYPE_CLOZE ? 0 : card.ord, true, g_col.media, 1350,
-                             1848.0f / 1232.0f, 4000, 0xFF211C1Cu};  // 900 CSS pixels wide, as KaiCards lays cards out.
+                             1848.0f / 1232.0f, 4000, 0xFF211C1Cu, side == 1};  // 900 CSS pixels wide, as KaiCards lays cards out.
             CardImage img;
             char err[256];
             if (cardviewRender(&cr, &img, err, sizeof(err))) {

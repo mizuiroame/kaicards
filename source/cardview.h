@@ -43,6 +43,7 @@ typedef struct {
     float scale;            // Pixels per CSS pixel (the text size and the screen's resolution).
     int max_height;         // Pixels; a longer card is cut there.
     uint32_t background;    // 0xAABBGGRR under it all.
+    bool answer;            // The answer side (the question hides readings some decks reveal later).
 } CardRender;
 
 bool cardviewRender(const CardRender *r, CardImage *out, char *error, size_t error_size);

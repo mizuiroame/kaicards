@@ -10,6 +10,7 @@
 #include "textbuf.h"
 
 #define OUT_MAX (8u * 1024u * 1024u)
+#define BIGGER_TEXT 1.15f  // How much larger bold text may be than the rest (a deck's 40px in 35px).
 #define OPEN_TAGS_MAX 16
 #define TAG_NAME_MAX 16
 
@@ -28,7 +29,8 @@ const char *const COMPAT_CSS_AFTER =
     ".kc-fill { font-size: 1px; line-height: 0; visibility: hidden; }\n"
     "table.kc-furi td.kc-w { text-align: center; white-space: nowrap; }\n"
     "body.card table.kc-furi ruby { display: block; }\n"
-    "body.card table.kc-furi ruby rt { display: block; font-size: 55%; line-height: 1.15; text-align: center; }\n";
+    "body.card table.kc-furi ruby rt { display: block; font-size: 50%; line-height: 1.15; text-align: center;"
+    " vertical-align: baseline; }\n";
 
 // strcasestr, which newlib may not declare.
 static const char *findNoCase(const char *hay, const char *needle)
@@ -145,8 +147,59 @@ static void addSelector(TextBuf *b, const char *s, const char *stop)
     }
 }
 
+static bool zeroValue(const char *body, size_t len, const char *name)
+{
+    char v[32];
+    return property(body, len, name, v, sizeof(v)) && (!strcmp(v, "0") || !strcmp(v, "0px"));
+}
+
+// A rule whose box is laid over its parent (position: absolute, at its top left corner): the
+// classes its selectors end in, kept in info.
+static void noteOverlay(CompatInfo *info, const char *selector, const char *stop, const char *body, size_t len)
+{
+    char position[32];
+    if (!info || !property(body, len, "position", position, sizeof(position)) || strcmp(position, "absolute") != 0)
+        return;
+    char inset[32];
+    bool corner = (zeroValue(body, len, "top") && zeroValue(body, len, "left")) ||
+                  (property(body, len, "inset", inset, sizeof(inset)) && inset[0] == '0');
+    if (!corner && !(property(body, len, "top", inset, sizeof(inset)) && zeroValue(body, len, "left")))
+        return;
+    // Each selector's last class: ".jpword>.overlay, .x .y" gives "overlay" and "y".
+    for (const char *p = selector; p < stop; p++) {
+        if (*p != '.' || p + 1 >= stop)
+            continue;
+        const char *end = p + 1;
+        while (end < stop && (isalnum((unsigned char)*end) || *end == '-' || *end == '_'))
+            end++;
+        while (end < stop && isspace((unsigned char)*end))
+            end++;
+        if (end < stop && *end != ',' && *end != '{')
+            continue;  // Not the last part of its selector.
+        size_t n = 0;
+        char name[COMPAT_CLASS_MAX];
+        for (const char *c = p + 1; c < end && n + 1 < sizeof(name) && !isspace((unsigned char)*c) && *c != ',' &&
+                                    *c != '{';
+             c++)
+            name[n++] = *c;
+        name[n] = 0;
+        bool known = false;
+        for (int i = 0; i < info->overlay_count; i++)
+            known = known || !strcmp(info->overlays[i], name);
+        if (n && !known && info->overlay_count < COMPAT_OVERLAYS_MAX)
+            snprintf(info->overlays[info->overlay_count++], COMPAT_CLASS_MAX, "%s", name);
+    }
+}
+
 char *compatCss(const char *css)
 {
+    return compatCssInfo(css, NULL);
+}
+
+char *compatCssInfo(const char *css, CompatInfo *info)
+{
+    if (info)
+        memset(info, 0, sizeof(*info));
     TextBuf b;
     textBufInit(&b, OUT_MAX);
     const char *s = css ? css : "";
@@ -166,6 +219,7 @@ char *compatCss(const char *css)
             s = open + 1;
             continue;
         }
+        noteOverlay(info, s, open + 1, open + 1, (size_t)(close - open - 1));
         rewriteBody(&b, open + 1, (size_t)(close - open - 1));
         textBufAdd(&b, close, 1);
         s = close + 1;
@@ -283,14 +337,30 @@ static char *readingFirst(const char *p, size_t len)
     return textBufTake(&out, NULL);
 }
 
-// Whether bold starts between s and stop.
-static bool findBold(const char *s, const char *stop)
+// The extra width bold text takes (BIGGER_TEXT times its own), with bold open at the start or not.
+static float boldExtra(const char *s, size_t len, bool bold_at_start)
 {
-    for (const char *p = s; p < stop; p++)
-        if (*p == '<' && (!strncasecmp(p, "<b>", 3) || !strncasecmp(p, "<b ", 3) || !strncasecmp(p, "<strong", 7)))
-            return true;
-    return false;
+    int depth = bold_at_start ? 1 : 0;
+    float extra = 0;
+    for (size_t i = 0; i < len;) {
+        if (s[i] == '<') {
+            bool closing = s[i + 1] == '/';
+            const char *name = s + i + 1 + closing;
+            if ((!strncasecmp(name, "b", 1) && (name[1] == '>' || name[1] == ' ')) || !strncasecmp(name, "strong", 6))
+                depth += closing ? -1 : 1;
+            const char *end = memchr(s + i, '>', len - i);
+            i = end ? (size_t)(end - s) + 1 : len;
+            continue;
+        }
+        unsigned char c = (unsigned char)s[i];
+        size_t n = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        if (depth > 0)
+            extra += (n >= 3 ? 1.0f : 0.5f) * (BIGGER_TEXT - 1.0f);
+        i += n;
+    }
+    return extra;
 }
+
 
 // Whether a run of text is mostly Latin letters (a sentence in Spanish with a word of furigana):
 // left as it is, since cells would break its words apart.
@@ -322,9 +392,8 @@ static const char *rubyEnd(const char *s)
     return end ? end + 7 : NULL;
 }
 
-#define BIGGER_TEXT 1.2f   // How much larger bold text may be than the rest.
 #define CELL_SLACK_EM 0.02f       // Plain text's cells,
-#define RUBY_SLACK_EM 0.2f        // and furigana's: a little air between one reading and the next.
+#define RUBY_SLACK_EM 0.08f        // and furigana's: a little air between one reading and the next.
 #define PLAIN_CELL_MIN_CHARS 4.0f
 #define FILL_WORDS 2400  // At 1px, wider than any card.
 
@@ -446,6 +515,18 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
     OpenTags open = {0};
     const char *p = s;
     while (p < stop && count < 256) {
+        // Tags between cells (the <b> before a ruby, the </b> after one) belong to no cell: they're
+        // followed, and the cells they wrap open and close them themselves.
+        if (*p == '<' && strncasecmp(p, "<ruby", 5) != 0) {
+            char name[TAG_NAME_MAX];
+            bool closing;
+            const char *end = readTag(p, name, sizeof(name), &closing);
+            if (end && end <= stop && !isBlockTag(name) && strcmp(name, "br") != 0 && strcmp(name, "img") != 0) {
+                track(&open, p, (size_t)(end - p), name, closing);
+                p = end;
+                continue;
+            }
+        }
         Cell *c = &cells[count];
         c->open_count = open.count;
         for (int i = 0; i < open.count; i++)
@@ -461,7 +542,7 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
             // Its width: the base's or the reading's at half size, whichever is wider.
             const char *rt = findNoCase(p, "<rt");
             float base = widthOf(p, (size_t)((rt && rt < end ? rt : end) - p));
-            float reading = rt && rt < end ? widthOf(rt, (size_t)(end - rt)) * 0.55f : 0;
+            float reading = rt && rt < end ? widthOf(rt, (size_t)(end - rt)) * 0.5f : 0;
             c->width = base > reading ? base : reading;
             c->ruby = true;
             c->owned = readingFirst(p, c->len);
@@ -478,6 +559,14 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
                     const char *end = readTag(q, name, sizeof(name), &closing);
                     if (!end || end > stop)
                         end = stop;
+                    // Tags that lead only into a ruby (<b><ruby>) are left to the loop above.
+                    const char *ahead = end;
+                    while (ahead < stop && *ahead == '<' && strncasecmp(ahead, "<ruby", 5) != 0) {
+                        const char *next = strchr(ahead, '>');
+                        ahead = next ? next + 1 : stop;
+                    }
+                    if (!closing && ahead < stop && !strncasecmp(ahead, "<ruby", 5))
+                        break;
                     track(&open, q, (size_t)(end - q), name, closing);
                     q = end;
                     continue;
@@ -490,7 +579,8 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
             }
             c->len = (size_t)(q - p);
             c->width = widthOf(p, c->len);
-            c->bigger = c->bigger || findBold(p, q);
+            c->width += boldExtra(p, c->len, c->bigger);  // Bold text may be larger: only its part counts more.
+            c->bigger = false;
             p = q;
         }
         if (c->len)
@@ -532,9 +622,191 @@ static char *withoutWebLinks(const char *html)
     return textBufTake(&b, NULL);
 }
 
+// Whether a tag's class attribute has the class name.
+static bool hasClass(const char *tag, const char *tag_end, const char *name)
+{
+    const char *attr = findNoCase(tag, "class=");
+    if (!attr || attr > tag_end)
+        return false;
+    const char *v = attr + 6;
+    char quote = (*v == '"' || *v == '\'') ? *v++ : 0;
+    size_t n = strlen(name);
+    while (v < tag_end && *v != quote && (quote || (*v != ' ' && *v != '>'))) {
+        while (*v == ' ')
+            v++;
+        const char *end = v;
+        while (end < tag_end && *end != ' ' && *end != quote && *end != '>')
+            end++;
+        if ((size_t)(end - v) == n && !strncmp(v, name, n))
+            return true;
+        v = end;
+    }
+    return false;
+}
+
+// The end of the element whose opening tag (of name) starts at s: past its closing tag, nesting counted.
+static const char *elementEnd(const char *s, const char *name)
+{
+    int depth = 0;
+    for (const char *p = s; (p = strchr(p, '<'));) {
+        char tag[TAG_NAME_MAX];
+        bool closing;
+        const char *end = readTag(p, tag, sizeof(tag), &closing);
+        if (!end)
+            return NULL;
+        if (!strcmp(tag, name)) {
+            depth += closing ? -1 : 1;
+            if (depth == 0)
+                return end;
+        }
+        p = end;
+    }
+    return NULL;
+}
+
+// The opening tag of the element that ends right before stop ("...</div>" + spaces), or NULL.
+static const char *previousElement(const char *start, const char *stop, char *name, size_t size)
+{
+    const char *p = stop;
+    while (p > start && isspace((unsigned char)p[-1]))
+        p--;
+    if (p - start < 4 || p[-1] != '>')
+        return NULL;
+    const char *close = p - 1;
+    while (close > start && *close != '<')
+        close--;
+    bool closing;
+    readTag(close, name, size, &closing);
+    if (!closing || !name[0])
+        return NULL;
+    int depth = 0;
+    for (const char *q = close; q >= start; q--) {
+        if (*q != '<')
+            continue;
+        char tag[TAG_NAME_MAX];
+        bool is_close;
+        readTag(q, tag, sizeof(tag), &is_close);
+        if (strcmp(tag, name) != 0)
+            continue;
+        depth += is_close ? 1 : -1;
+        if (depth == 0)
+            return q;
+    }
+    return NULL;
+}
+
+// Copies the opening tag at tag (up to its '>'), visible whatever the deck's CSS says, and on the
+// question with its readings hidden (kc-hide-rt), as the copy that was laid over it showed it.
+// Adds text at the start of an attribute's value in the tag; false if the tag has no such attribute.
+static bool prefixAttribute(TextBuf *b, const char *tag, const char *tag_end, const char *attr, const char *text,
+                            const char **rest)
+{
+    const char *at = findNoCase(tag, attr);
+    if (!at || at > tag_end)
+        return false;
+    const char *v = at + strlen(attr);
+    if (*v == '"' || *v == '\'')
+        v++;
+    textBufAdd(b, tag, (size_t)(v - tag));
+    textBufStr(b, text);
+    *rest = v;
+    return true;
+}
+
+static void addShownTag(TextBuf *b, const char *tag, const char *tag_end, bool answer)
+{
+    TextBuf first;
+    textBufInit(&first, OUT_MAX);
+    const char *rest = tag;
+    if (!prefixAttribute(&first, tag, tag_end, "style=", "visibility: visible; ", &rest)) {
+        const char *name_end = tag + 1;
+        while (name_end < tag_end && isalnum((unsigned char)*name_end))
+            name_end++;
+        textBufAdd(&first, tag, (size_t)(name_end - tag));
+        textBufStr(&first, " style=\"visibility: visible\"");
+        rest = name_end;
+    }
+    textBufAdd(&first, rest, (size_t)(tag_end - rest));
+    char *styled = textBufTake(&first, NULL);
+    if (!styled)
+        return;
+    if (answer) {
+        textBufStr(b, styled);
+    } else {  // On the question its readings stay hidden: the class kc-hide-rt.
+        const char *end = styled + strlen(styled), *more = styled;
+        if (prefixAttribute(b, styled, end, "class=", "kc-hide-rt ", &more)) {
+            textBufStr(b, more);
+        } else {
+            const char *name_end = styled + 1;
+            while (*name_end && isalnum((unsigned char)*name_end))
+                name_end++;
+            textBufAdd(b, styled, (size_t)(name_end - styled));
+            textBufStr(b, " class=\"kc-hide-rt\"");
+            textBufStr(b, name_end);
+        }
+    }
+    free(styled);
+}
+
+// A copy laid over another (an overlay class): MuPDF can't lay boxes over each other, so the
+// overlay goes and the copy under it shows instead.
+static char *withoutOverlays(const char *html, bool answer, const CompatInfo *info)
+{
+    char *text = strdup(html);
+    for (int k = 0; text && info && k < info->overlay_count; k++) {
+        for (;;) {
+            const char *found = NULL, *found_end = NULL;
+            char name[TAG_NAME_MAX];
+            for (const char *p = text; (p = strchr(p, '<'));) {
+                bool closing;
+                const char *end = readTag(p, name, sizeof(name), &closing);
+                if (!end)
+                    break;
+                if (!closing && name[0] && hasClass(p, end, info->overlays[k])) {
+                    found = p;
+                    found_end = end;
+                    break;
+                }
+                p = end;
+            }
+            if (!found)
+                break;
+            const char *after = elementEnd(found, name);
+            if (!after)
+                break;
+            char prev_name[TAG_NAME_MAX];
+            const char *prev = previousElement(text, found, prev_name, sizeof(prev_name));
+            TextBuf b;
+            textBufInit(&b, OUT_MAX);
+            if (prev) {
+                const char *prev_end = strchr(prev, '>') + 1;
+                textBufAdd(&b, text, (size_t)(prev - text));
+                addShownTag(&b, prev, prev_end, answer);
+                textBufAdd(&b, prev_end, (size_t)(found - prev_end));
+            } else {
+                textBufAdd(&b, text, (size_t)(found - text));
+            }
+            textBufStr(&b, after);
+            (void)found_end;
+            free(text);
+            text = textBufTake(&b, NULL);
+            if (!text)
+                return NULL;
+        }
+    }
+    return text;
+}
+
 char *compatHtml(const char *html, int row_chars)
 {
-    char *clean = withoutWebLinks(html ? html : "");
+    return compatHtmlFor(html, row_chars, true, NULL);
+}
+
+char *compatHtmlFor(const char *html, int row_chars, bool answer, const CompatInfo *info)
+{
+    char *flat = withoutOverlays(html ? html : "", answer, info);
+    char *clean = flat ? withoutWebLinks(flat) : NULL;
+    free(flat);
     if (!clean)
         return NULL;
     if (!findNoCase(clean, "<ruby"))

@@ -143,6 +143,7 @@ static void drawSide(App *app)
             .scale = scale,
             .max_height = tallest,
             .background = app->prefs.night ? COLOR_CARD_NIGHT : 0xFFFFFFFFu,
+            .answer = app->answer_shown,
         };
         if (!cardviewRender(&r, &app->image, app->image_error, sizeof(app->image_error)))
             appNotice(app, NOTICE_ERROR, app->image_error);

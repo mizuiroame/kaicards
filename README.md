@@ -80,8 +80,8 @@ and long cards scroll with a finger.
 KaiCards builds with Docker:
 
 ```powershell
-docker build -t kaireader-devkit ..\kaireader\mupdf      # MuPDF for Switch 2 (KaiReader's image)
-docker build -t kaicards-host -f tests/Dockerfile.host tests
+docker build -t kaicards-devkit mupdf                    # MuPDF for Switch 2, with KaiCards' patch
+docker build -t kaicards-host -f tests/Dockerfile.host .
 .\build.ps1           # KaiCards.nro
 .\build.ps1 test      # host tests, with real decks written by the anki library
 .\build.ps1 preview   # the screens, rendered to tests\preview\build\shots

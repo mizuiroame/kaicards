@@ -158,10 +158,12 @@ void cardImageFree(CardImage *img)
 static char *pageOf(const CardRender *r)
 {
     // What MuPDF lacks (flexbox, grid, inline-block, ruby, web links), in terms it has (compat.h).
-    char *css = compatCss(r->css ? r->css : "");
+    CompatInfo info;
+    char *css = compatCssInfo(r->css ? r->css : "", &info);
     float css_w = (float)r->width / r->scale;
     int row_chars = (int)(css_w / ROW_CHAR_CSS_PX);
-    char *html = compatHtml(r->html ? r->html : "", row_chars < ROW_CHARS_MIN ? ROW_CHARS_MIN : row_chars);
+    char *html = compatHtmlFor(r->html ? r->html : "", row_chars < ROW_CHARS_MIN ? ROW_CHARS_MIN : row_chars,
+                               r->answer, &info);
     TextBuf b;
     textBufInit(&b, 16u << 20);
     textBufStr(&b, "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>\n");

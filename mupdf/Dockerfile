@@ -1,8 +1,7 @@
-# MuPDF for Switch 2 under the AGPL-3.0, KaiReader's engine for EPUB, PDF, XPS,
-# FB2, MOBI and comic books (CBZ, CBT, and CBR and CB7 through libarchive, BSD,
-# from the Switch portlibs). Built with the Switch 2 environment over the
+# MuPDF for Switch 2 under the AGPL-3.0 (as in KaiReader, with one patch below):
+# KaiCards draws cards' HTML and CSS with it, and reads .apkg zips. Built with the Switch 2 environment over the
 # KaiRadio image (it has libcurl and the libounce devkit):
-#   docker build -t kaireader-devkit mupdf
+#   docker build -t kaicards-devkit mupdf
 # Left out: JavaScript in PDFs (mujs), OCR (tesseract), barcodes, the document
 # writers (extract), and the extra script fonts (tofu, tofu_cjk): books bring
 # their fonts, and Chinese, Japanese and Korean come from the console's own
@@ -24,6 +23,11 @@ RUN curl -fsSL -o mupdf.tar.gz "https://mupdf.com/downloads/archive/mupdf-${MUPD
 # its <sys/types.h> defines quad as quad_t, which breaks MuPDF's fz_quad fields;
 # and it has no timegm (PDF dates), so here is one for UTC.
 COPY switch_compat.h /tmp/mupdf/switch_compat.h
+
+# KaiCards' one change to MuPDF (AGPL, like MuPDF): text-decoration: overline, which decks use to
+# mark a word's pitch accent.
+COPY kaicards-overline.patch /tmp/mupdf/kaicards-overline.patch
+RUN cd /tmp/mupdf && patch -p1 < kaicards-overline.patch
 
 RUN . /opt/devkitpro/switch2vars.sh \
  && export PKG_CONFIG_PATH=/opt/devkitpro/portlibs/switch/lib/pkgconfig PKG_CONFIG_LIBDIR=/opt/devkitpro/portlibs/switch/lib/pkgconfig \

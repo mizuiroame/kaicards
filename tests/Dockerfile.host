@@ -1,9 +1,14 @@
-# The host tests and previews: KaiReader's image (MuPDF built for the PC, the
-# same version as on the console) with zstd added, and Python's zstandard for
-# the made-up decks (make_fixtures.py), and the official anki library (26.9.4,
-# AGPL-3.0) that writes them in the real formats.
-#   docker build -t kaicards-host -f tests/Dockerfile.host tests
-FROM kaireader-host:latest
-RUN apt-get update && apt-get install -y --no-install-recommends libzstd-dev libwebp-dev python3-pip \
- && pip3 install --break-system-packages zstandard==0.23.0 anki==26.9.4 \
- && rm -rf /var/lib/apt/lists/*
+# The host tests and previews: MuPDF built for the PC (the version and the patch
+# of ../mupdf/Dockerfile), zstd, libwebp, Python's zstandard, and the official
+# anki library (26.9.4, AGPL-3.0) that writes the made-up decks in the real formats.
+#   docker build -t kaicards-host -f tests/Dockerfile.host .
+FROM debian:12
+RUN apt-get update && apt-get install -y --no-install-recommends gcc g++ make libc6-dev ca-certificates curl       python3 python3-pip zip patch pkg-config libarchive-dev libjansson-dev libzstd-dev libwebp-dev  && pip3 install --break-system-packages zstandard==0.23.0 anki==26.9.4  && rm -rf /var/lib/apt/lists/*
+
+ARG MUPDF_VERSION=1.28.6
+ARG MUPDF_SHA256=dc85000640a45d90ca9b77b061f6ca67cce0c4d4fbecf8819647baf573eef101
+
+WORKDIR /tmp/mupdf
+COPY mupdf/kaicards-overline.patch /tmp/kaicards-overline.patch
+RUN curl -fsSL -o mupdf.tar.gz "https://mupdf.com/downloads/archive/mupdf-${MUPDF_VERSION}-source.tar.gz"  && echo "${MUPDF_SHA256}  mupdf.tar.gz" | sha256sum -c -  && tar xzf mupdf.tar.gz --strip-components=1 && rm mupdf.tar.gz  && patch -p1 < /tmp/kaicards-overline.patch  && make -j"$(nproc)" build=release archive=yes HAVE_X11=no HAVE_GLUT=no HAVE_CURL=no       mujs=no tesseract=no barcode=no extract=no tofu=yes tofu_cjk=yes       XCFLAGS="-DFZ_ENABLE_JS=0" libs  && make build=release archive=yes prefix=/usr/local mujs=no tesseract=no barcode=no extract=no tofu=yes tofu_cjk=yes install-libs  && rm -rf /tmp/mupdf
+WORKDIR /src

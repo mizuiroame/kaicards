@@ -303,6 +303,40 @@ static void browseShots(App *app)
     expect(app->tab == TAB_DECKS, "ZR comes round to Decks");
 }
 
+// The screenshots for the README and the catalogs, with the made-up Japanese deck
+// (make_demo_deck.py) imported: the deck list, a card's answer, the stats.
+static void storeShots(App *app)
+{
+    int at = -1;
+    for (int i = 0; i < app->import_count; i++)
+        if (!strcmp(app->import_files[i].name, "demo.apkg"))
+            at = i;
+    press(app, HidNpadButton_Minus);
+    for (int i = 0; i < app->import_count; i++)
+        if (!strcmp(app->import_files[i].name, "demo.apkg"))
+            at = i;
+    expect(at >= 0, "demo.apkg is in the import folder");
+    if (at < 0)
+        return;
+    app->import_cursor = at;
+    press(app, HidNpadButton_A);
+    waitImport(app);
+    app->deck_cursor = lineOf(app, "Japanese::Everyday words");
+    app->deck_scroll = 0;
+    shot(app, "store-1-decks");
+    press(app, HidNpadButton_A);
+    press(app, HidNpadButton_A);
+    press(app, HidNpadButton_A);  // Its answer.
+    shot(app, "store-2-answer");
+    press(app, HidNpadButton_R);
+    press(app, HidNpadButton_B);
+    press(app, HidNpadButton_B);
+    press(app, HidNpadButton_ZL);  // Stats.
+    appUpdate(app, g_now);
+    shot(app, "store-3-stats");
+    press(app, HidNpadButton_ZR);
+}
+
 // The longest language's words must fit too: a few screens in Spanish.
 static void spanishShots(App *app)
 {
@@ -345,6 +379,19 @@ int main(int argc, char **argv)
         return 1;
     }
     CardFont fonts[CARD_FONT_COUNT] = {{font_regular_ttf, font_regular_ttf_size}, {font_bold_ttf, font_bold_ttf_size}};
+    // Screenshots: a CJK font standing in for the console's (KAICARDS_CJK_FONT; never in the repository).
+    const char *cjk_path = getenv("KAICARDS_CJK_FONT");
+    FILE *cjk_file = cjk_path ? fopen(cjk_path, "rb") : NULL;
+    if (cjk_file) {
+        fseek(cjk_file, 0, SEEK_END);
+        long size = ftell(cjk_file);
+        fseek(cjk_file, 0, SEEK_SET);
+        void *data = malloc((size_t)size);
+        if (data && fread(data, 1, (size_t)size, cjk_file) == (size_t)size)
+            for (int i = CARD_FONT_JAPANESE; i < CARD_FONT_COUNT; i++)
+                fonts[i] = (CardFont){data, (size_t)size};
+        fclose(cjk_file);
+    }
     cardviewSetFonts(fonts);
     static App app;
     appInit(&app, "home");
@@ -372,6 +419,8 @@ int main(int argc, char **argv)
     settingsShots(&app);
     optionsShots(&app);
     spanishShots(&app);
+    if (getenv("KAICARDS_DEMO_DECK"))
+        storeShots(&app);
     press(&app, HidNpadButton_Plus);
     press(&app, HidNpadButton_Plus);
     press(&app, HidNpadButton_A);

@@ -8,6 +8,12 @@ and review with the same buttons and the same scheduling (FSRS or SM-2).
 KaiCards is not Anki and isn't made by Anki's makers. It reads the files Anki
 exports.
 
+![The reviewer: a card's answer with furigana, and the four buttons with their next intervals](docs/screenshots/review.png)
+
+| Decks | Stats |
+|---|---|
+| ![The deck list with its New, Learn and Due columns](docs/screenshots/decks.png) | ![The stats: today, the cards by state and what's due in the next 30 days](docs/screenshots/stats.png) |
+
 ## What it does
 
 - **Imports Anki decks**: `.apkg` (one deck) and `.colpkg` (a whole collection),

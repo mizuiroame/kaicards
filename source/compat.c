@@ -287,21 +287,22 @@ typedef struct {
     int open_count;
     bool ruby;    // A reading over a base: never broken.
     bool bigger;  // Inside <b> or <strong>, which decks often make larger.
-    char *owned;  // Its HTML as rewritten (a ruby, reading first), instead of start and len; malloc'd.
+    char *owned;    // A ruby's base, instead of start and len; malloc'd.
+    char *reading;  // A ruby's reading; malloc'd. NULL for plain text.
 } Cell;
 
-// A ruby element (<ruby>base<rt>reading</rt></ruby>, with <rb> and <rp> too) written reading first,
-// so the reading stacks over its base: <ruby ...><rt>reading</rt>base</ruby>.
-static char *readingFirst(const char *p, size_t len)
+// A ruby element (<ruby>base<rt>reading</rt></ruby>, with <rb> and <rp> too) split into its base
+// and its reading (both malloc'd, *base and *reading), the ruby's own tags left out.
+static void rubyParts(const char *p, size_t len, char **base_out, char **reading_out)
 {
+    *base_out = *reading_out = NULL;
     const char *stop = p + len;
     const char *open_end = memchr(p, '>', len);
     if (!open_end)
-        return NULL;
-    TextBuf base, reading, out;
+        return;
+    TextBuf base, reading;
     textBufInit(&base, OUT_MAX);
     textBufInit(&reading, OUT_MAX);
-    textBufInit(&out, OUT_MAX);
     bool in_rt = false, in_rp = false;
     for (const char *s = open_end + 1; s < stop;) {
         if (*s == '<') {
@@ -325,16 +326,8 @@ static char *readingFirst(const char *p, size_t len)
             textBufAdd(in_rt ? &reading : &base, s, 1);
         s++;
     }
-    char *b = textBufTake(&base, NULL), *r = textBufTake(&reading, NULL);
-    textBufAdd(&out, p, (size_t)(open_end - p + 1));
-    textBufStr(&out, "<rt>");
-    textBufStr(&out, r ? r : "");
-    textBufStr(&out, "</rt>");
-    textBufStr(&out, b ? b : "");
-    textBufStr(&out, "</ruby>");
-    free(b);
-    free(r);
-    return textBufTake(&out, NULL);
+    *base_out = textBufTake(&base, NULL);
+    *reading_out = textBufTake(&reading, NULL);
 }
 
 // The extra width bold text takes (BIGGER_TEXT times its own), with bold open at the start or not.
@@ -360,7 +353,6 @@ static float boldExtra(const char *s, size_t len, bool bold_at_start)
     }
     return extra;
 }
-
 
 // Whether a run of text is mostly Latin letters (a sentence in Spanish with a word of furigana):
 // left as it is, since cells would break its words apart.
@@ -431,7 +423,14 @@ static void writeRows(TextBuf *b, Cell *cells, int count, int row_chars)
             char td[64];
             snprintf(td, sizeof(td), "<td class=\"kc-w\" style=\"width: %.2fem\">", (double)em);
             textBufStr(b, td);
-            for (int t = 0; t < cells[i].open_count; t++)  // The inline tags around it, open again inside its cell.
+            // Every cell alike, so their bases line up: a reading line (an empty one for plain text),
+            // then the base with the inline tags around it opened again.
+            textBufStr(b, "<ruby class=\"kc-cell\"><rt");
+            textBufStr(b, cells[i].reading && cells[i].reading[0] ? ">" : " class=\"kc-blank\">&#160;");
+            if (cells[i].reading)
+                textBufStr(b, cells[i].reading);
+            textBufStr(b, "</rt>");
+            for (int t = 0; t < cells[i].open_count; t++)
                 textBufStr(b, cells[i].opened[t]);
             if (cells[i].owned)
                 textBufStr(b, cells[i].owned);
@@ -466,7 +465,7 @@ static void writeRows(TextBuf *b, Cell *cells, int count, int row_chars)
                 textBufStr(b, stack[--depth]);
                 textBufStr(b, ">");
             }
-            textBufStr(b, "</td>");
+            textBufStr(b, "</ruby></td>");
         }
         textBufStr(b, "<td class=\"kc-side\">");
         textBufStr(b, filler());
@@ -545,7 +544,7 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
             float reading = rt && rt < end ? widthOf(rt, (size_t)(end - rt)) * 0.5f : 0;
             c->width = base > reading ? base : reading;
             c->ruby = true;
-            c->owned = readingFirst(p, c->len);
+            rubyParts(p, c->len, &c->owned, &c->reading);
             p = end;
         } else {
             // Text up to the next ruby; tags in it are followed so the next cell can reopen them.
@@ -592,8 +591,10 @@ static void writeRun(TextBuf *b, const char *s, const char *stop, int row_chars)
     } else {
         writeRows(b, cells, count, row_chars);
     }
-    for (int i = 0; i < count; i++)
+    for (int i = 0; i < count; i++) {
         free(cells[i].owned);
+        free(cells[i].reading);
+    }
     free(cells);
 }
 

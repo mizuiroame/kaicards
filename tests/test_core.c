@@ -399,7 +399,10 @@ void testCompat(void)
     free(html);
     // Furigana: a centered table, the reading before its base, the bold reopened in its own cell.
     html = compatHtml("<div><ruby>友達<rt>ともだち</rt></ruby>と<b>した</b>。</div>", 30);
-    CHECK(html && strstr(html, "<table class=\"kc-furi\">") && strstr(html, "<ruby><rt>ともだち</rt>友達</ruby>"));
+    CHECK(html && strstr(html, "<table class=\"kc-furi\">") &&
+          strstr(html, "<ruby class=\"kc-cell\"><rt>ともだち</rt>友達</ruby>"));
+    // Plain text gets an empty reading line too, so every base lines up.
+    CHECK(html && strstr(html, "<ruby class=\"kc-cell\"><rt class=\"kc-blank\">&#160;</rt>と"));
     CHECK(html && strstr(html, "<div><table") && strstr(html, "</table></div>"));
     CHECK(html && strstr(html, "kc-side") && strstr(html, "<b>した</b>"));
     free(html);

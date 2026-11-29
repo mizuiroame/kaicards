@@ -8,3 +8,4 @@ tests/preview/build/
 *.map
 __pycache__/
 tools/.cache/
+testcopy/

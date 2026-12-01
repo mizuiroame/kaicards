@@ -306,6 +306,9 @@ const char *appSettingsTitle(const App *app);
 void appBrowseRefresh(App *app);
 void appBrowseButtons(App *app, uint64_t pressed);
 void appStatsRefresh(App *app);
+void appStatsButtons(App *app, uint64_t pressed);
+void appStatsSetRange(App *app, int range);
+void appStatsTurnYear(App *app, int by);  // -1 or 1: the calendar's.
 int appMenuRows(const App *app, MenuItem *out);
 bool appMenuIsGroup(MenuItem item);
 // The deck the + menu's Deck page acts on, or NULL.

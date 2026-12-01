@@ -15,8 +15,8 @@ CORE    := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c col
            syncstore.c syncjson.c syncapply.c syncfile.c syncaddr.c syncrun.c syncmedia.c synchttp.c synczip.c \
            syncprefs.c sha1.c fileio.c net.c update.c
 UI_SRC  := gfx.c font.c image_impl.c lang.c languages.c notice.c touch.c kinetic.c input.c util.c approot.c theme.c \
-           background.c ui.c ui_common.c ui_buttons.c ui_hit.c ui_notice.c ui_brand.c ui_review.c ui_panels.c ui_browse.c ui_sync.c \
-           app.c app_review.c app_editor.c app_import.c app_panels.c app_browse.c app_sync.c app_update.c
+           background.c ui.c ui_common.c ui_buttons.c ui_hit.c ui_notice.c ui_brand.c ui_review.c ui_panels.c ui_browse.c ui_stats.c ui_sync.c \
+           app.c app_review.c app_editor.c app_import.c app_panels.c app_browse.c app_stats.c app_sync.c app_update.c
 
 .PHONY: run clean
 

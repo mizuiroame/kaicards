@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The Browse tab (cards found by a search, as Anki's browser) and the Stats tab's numbers.
+// The Browse tab (cards found by a search, as Anki's browser).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -84,11 +84,4 @@ void appBrowseButtons(App *app, uint64_t pressed)
         appBrowseRefresh(app);
         appRefreshDecks(app);
     }
-}
-
-void appStatsRefresh(App *app)
-{
-    app->stats_stale = false;
-    if (app->col_open)
-        statsLoad(&app->col, app->stats.deck, (int64_t)time(NULL), &app->stats);
 }

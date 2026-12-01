@@ -42,8 +42,11 @@ exports.
 - **Browse** cards with Anki-style searches (`deck:`, `tag:`, `is:due`,
   `is:new`, `is:suspended`, `card:`, `note:`, words, `-not`), preview, edit,
   suspend.
-- **Stats**: today, the cards by state, the reviews due in the next 30 days and
-  done in the last 30, and how often you remembered.
+- **Stats**, counted as Anki counts them, for all decks or one, over a month, three
+  months, a year or everything: today, the cards by state, a calendar of each year
+  with the days in a row, what's due and added, reviews by kind, true retention,
+  answer buttons, hours, intervals, ease, and FSRS's stability, difficulty and
+  retrievability.
 - English and Spanish; the Kai apps' + menu, Settings, accent colors and
   backgrounds; touch and buttons everywhere. Drawn at 1080p on the console's
   screen, sharper on a 4K TV.

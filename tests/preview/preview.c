@@ -339,6 +339,62 @@ static void editorShots(App *app)
     expect(app->view == VIEW_HOME, "B leaves Add");
 }
 
+// Stats: every range, by button and by touch, the calendar's years, the deck, and the page to its end.
+static void statsShots(App *app)
+{
+    expect(app->stats.query.range == STATS_MONTH, "Stats starts with a month");
+    for (int i = 0; i < STATS_RANGE_COUNT; i++)
+        press(app, HidNpadButton_R);
+    expect(app->stats.query.range == STATS_ALL, "R reaches All and stays");
+    for (int i = 0; i < STATS_RANGE_COUNT; i++)
+        press(app, HidNpadButton_L);
+    expect(app->stats.query.range == STATS_MONTH, "L comes back to a month");
+    tap(app, HIT_STATS_RANGE, STATS_YEAR);
+    expect(app->stats.query.range == STATS_YEAR, "a tap chooses a year");
+    // Made-up reviews of the last 740 days (factor 2501 marks them), so there are years to turn to.
+    colExec(&app->col,
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4000)"
+            " INSERT OR IGNORE INTO revlog SELECT (SELECT max(id) FROM revlog) - 63936000000 / 4000 * i"
+            " - (i * 7919 % 43200) * 1000, (SELECT min(id) FROM cards), 1 + (i * 7 % 10 > 0) + (i * 7 % 10 > 1)"
+            " + (i * 7 % 10 > 7), 10, (i * 13) % 45, 2501, 3000 + i % 9000, CASE i % 11 WHEN 0 THEN 0 WHEN 5 THEN 2"
+            " WHEN 7 THEN 3 ELSE 1 END FROM n WHERE i % 97 > 6");
+    appStatsRefresh(app);
+    int this_year = app->stats.this_year;
+    press(app, HidNpadButton_Left);
+    expect(app->stats.year == this_year - 1, "left turns the calendar back");
+    tap(app, HIT_STATS_YEAR, 0);
+    expect(app->stats.year == this_year - 2, "a tap on its arrow too");
+    press(app, HidNpadButton_Left);
+    expect(app->stats.year == this_year - 2, "no further than the first review");
+    tap(app, HIT_STATS_YEAR, 1);
+    shot(app, "19-stats-0");
+    press(app, HidNpadButton_Right);
+    expect(app->stats.year == this_year, "and forward to this year");
+    for (int i = 1; i <= 5; i++) {
+        press(app, HidNpadButton_StickRDown);
+        char name[32];
+        snprintf(name, sizeof(name), "19-stats-%d", i);
+        shot(app, name);
+    }
+    colExec(&app->col, "UPDATE presets SET fsrs = 0");
+    appStatsRefresh(app);
+    app->stats_scroll = 100000;
+    shot(app, "19-stats-sm2");
+    expect(app->stats.ease_cards > 0 && !app->stats.memory_cards, "SM-2 shows the ease");
+    colExec(&app->col, "UPDATE presets SET fsrs = 1");
+    appStatsRefresh(app);
+    int at = app->stats_scroll;
+    press(app, HidNpadButton_StickRDown);
+    expect(app->stats_scroll <= at + 420, "the page ends");
+    tap(app, HIT_STATS_SCOPE, -1);
+    expect(app->stats.query.deck != 0, "a tap chooses the deck");
+    press(app, HidNpadButton_X);
+    expect(app->stats.query.deck == 0, "X goes back to all decks");
+    app->stats_scroll = 0;
+    colExec(&app->col, "DELETE FROM revlog WHERE factor = 2501");
+    appStatsRefresh(app);
+}
+
 static void browseShots(App *app)
 {
     press(app, HidNpadButton_ZR);
@@ -355,6 +411,7 @@ static void browseShots(App *app)
     press(app, HidNpadButton_ZR);
     appUpdate(app, g_now);
     shot(app, "19-stats");
+    statsShots(app);
     press(app, HidNpadButton_ZR);
     expect(app->tab == TAB_DECKS, "ZR comes round to Decks");
 }
@@ -490,6 +547,15 @@ static void spanishShots(App *app)
 {
     expect(languageUse("es"), "Spanish is in the app");
     snprintf(app->prefs.language, sizeof(app->prefs.language), "es");
+    app->tab = TAB_STATS;
+    for (int i = 0; i < 6; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "es-stats-%d", i);
+        app->stats_scroll = i * 420;
+        shot(app, name);
+    }
+    app->stats_scroll = 0;
+    app->tab = TAB_DECKS;
     shot(app, "es-01-decks");
     app->deck_cursor = lineOf(app, "Zentari::Verbs");
     press(app, HidNpadButton_A);

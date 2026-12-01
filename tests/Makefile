@@ -13,12 +13,12 @@ LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwe
 OBJDIR  := build
 
 SYNC    := syncstore.c syncjson.c syncapply.c syncfile.c syncaddr.c syncrun.c syncmedia.c synchttp.c synczip.c sha1.c fileio.c net.c util.c lang.c syncprefs.c update.c updaterelease.c
-TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c $(SYNC)
-TESTS   := test_main.c test_core.c test_collection.c test_cardview.c test_syncparts.c
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c stats.c $(SYNC)
+TESTS   := test_main.c test_core.c test_collection.c test_cardview.c test_syncparts.c test_stats.c
 
 NOASLR  := setarch $$(uname -m) -R
 
-.PHONY: sync run coverage clean fixtures
+.PHONY: sync stats run coverage clean fixtures
 
 run: $(OBJDIR)/test_main fixtures
 	rm -rf /tmp/kaicards_test && mkdir -p /tmp/kaicards_test
@@ -51,6 +51,14 @@ $(OBJDIR)/sync_cli: sync_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.
 	@mkdir -p $(OBJDIR)
 	$(CC) $(CFLAGS) sync_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o -Wl,--wrap=fopen -o $@ $(LDFLAGS)
 
+# The Stats tab's numbers against Anki's own graphs, of a made-up collection with two years of history.
+stats: $(OBJDIR)/stats_cli
+	python3 test_stats.py $(OBJDIR)/stats_cli
+
+$(OBJDIR)/stats_cli: stats_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o
+	@mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) stats_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o -o $@ $(LDFLAGS)
+
 clean:
 	rm -rf $(OBJDIR)
 
@@ -60,6 +68,6 @@ $(OBJDIR)/big.apkg: make_big_deck.py
 	python3 make_big_deck.py $@ 10000 2000
 
 perf: $(OBJDIR)/big.apkg $(OBJDIR)/sqlite3.o
-	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite ../perf.c \
-		$(addprefix ../$(SRC)/,daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c search.c stats.c applog.c) \
-		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lm -pthread && ./perf big.apkg
+	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite -DKAICARDS_VERSION=\"test\" ../perf.c \
+		$(addprefix ../$(SRC)/,$(TESTED) search.c) \
+		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lcurl -lm -pthread && ./perf big.apkg

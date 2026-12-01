@@ -37,3 +37,4 @@ void testSyncPrefs(void);
 void testSyncStore(void);
 void testFileIo(void);
 void testUpdate(void);
+void testStats(void);

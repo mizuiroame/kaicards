@@ -1,6 +1,159 @@
 # KaiCards in Spanish (Latin America). Written by tools/make_lang_es.py.
 language = Español (Latinoamérica)
 
+[^v] Scroll  [<>] Year  [L][R] Range  [X] All decks or this one  [ZL][ZR] Tabs  [+] Menu
+[^v] Desplazar  [<>] Año  [L][R] Rango  [X] Todos los mazos o este  [ZL][ZR] Pestañas  [+] Menú
+
+All
+Todo
+
+1 year
+1 año
+
+3 months
+3 meses
+
+1 month
+1 mes
+
+Total: %d
+Total: %d
+
+Added
+Añadidas
+
+Average: %d%%. Remembered now: %d.
+Promedio: %d%%. Recordadas ahora: %d.
+
+Retrievability
+Recuperabilidad
+
+Difficulty
+Dificultad
+
+Stability
+Estabilidad
+
+Intervals
+Intervalos
+
+Ease
+Facilidad
+
+Median: %d%%
+Mediana: %d%%
+
+Average: %d days
+Promedio: %d días
+
+Correct, and all
+Correctas, y todas
+
+Hours
+Horas
+
+Again, Hard, Good, Easy
+Otra vez, Difícil, Bien, Fácil
+
+Answer buttons
+Botones de respuesta
+
+Reviews remembered, of those asked
+Repasos recordados, de los preguntados
+
+True retention
+Retención real
+
+All time
+Todo
+
+Last year
+Último año
+
+Last month
+Último mes
+
+Last week
+Última semana
+
+Yesterday
+Ayer
+
+%d reviews in %s. Days studied: %d of %d. A day: %d.
+%d repasos en %s. Días estudiados: %d de %d. Por día: %d.
+
+Reviews
+Repasos
+
+Filtered
+Filtradas
+
+Relearning
+Reaprendiendo
+
+%d days ago
+Hace %d días
+
+In %d days
+En %d días
+
+Total: %d. Tomorrow: %d.
+Total: %d. Mañana: %d.
+
+Days in a row: %d (the most: %d)
+Días seguidos: %d (récord: %d)
+
+Calendar
+Calendario
+
+Dec
+Dic
+
+Nov
+Nov
+
+Oct
+Oct
+
+Sep
+Sep
+
+Aug
+Ago
+
+Jul
+Jul
+
+Jun
+Jun
+
+May
+May
+
+Apr
+Abr
+
+Mar
+Mar
+
+Feb
+Feb
+
+Jan
+Ene
+
+Learning: %d. Reviews: %d. Relearning: %d. Filtered: %d.
+Aprendiendo: %d. Repasos: %d. Reaprendiendo: %d. Filtradas: %d.
+
+%d h %d min
+%d h %d min
+
+%d min
+%d min
+
+The stats couldn't be read.
+No se pudieron leer las estadísticas.
+
 %d cards
 %d tarjetas
 
@@ -28,9 +181,6 @@ language = Español (Latinoamérica)
 24-hour
 24 horas
 
-30 days ago
-Hace 30 días
-
 [-] Import  [Y] Add  [ZL][ZR] Tabs  [+] Menu
 [-] Importar  [Y] Añadir  [ZL][ZR] Pestañas  [+] Menú
 
@@ -45,9 +195,6 @@ Hace 30 días
 
 [<>] Choose  [A] Answer  [ZL][L][R][ZR] Again to Easy  [Y] Replay  [-] Undo  [+] Menu
 [<>] Elegir  [A] Responder  [ZL][L][R][ZR] De Otra vez a Fácil  [Y] Repetir audio  [-] Deshacer  [+] Menú
-
-[^v] Scroll  [X] All decks or this one  [ZL][ZR] Tabs  [+] Menu
-[^v] Desplazar  [X] Todos los mazos o este  [ZL][ZR] Pestañas  [+] Menú
 
 [A] Choose  [B] Back
 [A] Elegir  [B] Atrás
@@ -316,9 +463,6 @@ Pendientes
 Due date
 Fecha
 
-Due in the next 30 days
-Para repasar en los próximos 30 días
-
 Easy
 Fácil
 
@@ -420,9 +564,6 @@ Se importaron %d notas (%d tarjetas) y %d imágenes y sonidos.
 
 Importing...
 Importando...
-
-In 30 days
-En 30 días
 
 In order
 En orden
@@ -616,9 +757,6 @@ Rojo
 Relearning steps
 Pasos de reaprendizaje
 
-Remembered: %d%% of %d reviews
-Recordadas: %d%% de %d repasos
-
 Remove the flag
 Quitar la bandera
 
@@ -630,9 +768,6 @@ Renombrar el mazo
 
 Replay
 Repetir
-
-Reviews in the last 30 days
-Repasos de los últimos 30 días
 
 Reviews shown each day, at most. A types a number.
 Repasos que se muestran al día, como máximo. A escribe un número.

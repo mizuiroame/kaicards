@@ -599,20 +599,6 @@ static void decksButtons(App *app, uint64_t pressed)
         appOpenImport(app);
 }
 
-static void statsButtons(App *app, uint64_t pressed)
-{
-    if (pressed & BUTTONS_DOWN)
-        app->stats_scroll += 60;
-    else if (pressed & BUTTONS_UP)
-        app->stats_scroll = app->stats_scroll > 60 ? app->stats_scroll - 60 : 0;
-    else if (pressed & HidNpadButton_X) {
-        app->stats.deck = app->stats.deck ? 0 : app->current_deck;
-        app->stats_stale = true;
-        statsLoad(&app->col, app->stats.deck, nowSecs(), &app->stats);
-        app->stats_stale = false;
-    }
-}
-
 static void homeButtons(App *app, uint64_t pressed)
 {
     if (pressed & HidNpadButton_ZL) {
@@ -628,7 +614,7 @@ static void homeButtons(App *app, uint64_t pressed)
     else if (app->tab == TAB_BROWSE)
         appBrowseButtons(app, pressed);
     else
-        statsButtons(app, pressed);
+        appStatsButtons(app, pressed);
 }
 
 static void overviewButtons(App *app, uint64_t pressed)
@@ -1019,7 +1005,13 @@ static void tapped(App *app, const HitRegion *r)
         app->browse_cursor = r->arg;
         return;
     case HIT_STATS_SCOPE:
-        statsButtons(app, HidNpadButton_X);
+        appStatsButtons(app, HidNpadButton_X);
+        return;
+    case HIT_STATS_RANGE:
+        appStatsSetRange(app, r->arg);
+        return;
+    case HIT_STATS_YEAR:
+        appStatsTurnYear(app, r->arg ? 1 : -1);
         return;
     case HIT_LIST:
         return;

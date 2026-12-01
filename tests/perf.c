@@ -74,10 +74,18 @@ int main(int argc, char **argv)
     found = searchCards(&col, "meaning 77", dayNumber(now, 4), &rows);
     printf("browse word: %.3f s (%d rows)\n", seconds() - t, found);
     free(rows);
+    colExec(&col, "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 200000) INSERT OR IGNORE"
+                  " INTO revlog SELECT 1600000000000 + i * 900000, (SELECT min(id) FROM cards), 1 + i % 4, 10, i % 60, 2500,"
+                  " 4000, 1 FROM n");
     t = seconds();
-    Stats st;
-    statsLoad(&col, 0, now, &st);
-    printf("stats: %.3f s (%d cards)\n", seconds() - t, st.total);
+    static Stats st;
+    StatsQuery q = {.range = STATS_ALL};
+    statsLoad(&col, &q, now, &st);
+    printf("stats: %.3f s (%d cards, %d reviews)\n", seconds() - t, st.total, st.review_total);
+    t = seconds();
+    q.deck = root;
+    statsLoad(&col, &q, now, &st);
+    printf("stats, a deck: %.3f s (%d cards, %d reviews)\n", seconds() - t, st.total, st.review_total);
     free(decks);
     free(counts);
     colClose(&col);

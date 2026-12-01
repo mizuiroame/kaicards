@@ -33,6 +33,10 @@ jobs:
       - name: Run the tests
         run: docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w" -w /w/tests kaicards-host make coverage
 
+      # The Stats tab's numbers against Anki's own graphs.
+      - name: Run the stats tests
+        run: docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w" -w /w/tests kaicards-host timeout 600 make stats
+
       # Against a real Anki sync server, with the anki library as the other device.
       - name: Run the sync tests
         run: docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w" -w /w/tests kaicards-host timeout 900 make sync

@@ -17,6 +17,8 @@ void uiDrawBrowse(App *app);
 void uiDrawStats(App *app);
 void uiDrawRowsPanel(App *app, bool options);
 void uiDrawPick(App *app);
+void uiDrawSyncing(App *app, uint64_t now_ns);
+void uiDrawSyncChoose(App *app);
 // A count in its color, or a faint 0.
 int uiDrawCount(int x, float cy, int count, Color color, bool bold);
 // A pill button with a console button's badge: where it ends.

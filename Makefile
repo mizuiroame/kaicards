@@ -45,7 +45,7 @@ DATA		:=	data
 INCLUDES	:=	include third_party third_party/sqlite
 APP_TITLE	?=	KaiCards
 APP_AUTHOR	:=	Mizuiro
-APP_VERSION	:=	1.0.0
+APP_VERSION	:=	1.1.0
 #ROMFS	:=	romfs
 
 #---------------------------------------------------------------------------------
@@ -72,7 +72,7 @@ CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=$(DEVKITPRO)/libnx/switch.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
-LIBS	:= -lmupdf -lmupdf-third -larchive -lexpat -llzma -lbz2 -llz4 -lzstd -ljansson -lwebp -lz -lnx -lm
+LIBS	:= -lmupdf -lmupdf-third -larchive -lexpat -llzma -lbz2 -llz4 -lzstd -ljansson -lwebp -lcurl -lz -lnx -lm
 ifeq ($(GPU),1)
 LIBS	:= -lEGL $(LIBS)
 endif

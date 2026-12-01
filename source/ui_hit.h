@@ -40,6 +40,8 @@ typedef enum {
     HIT_SEARCH,        // Browse's search box.
     HIT_BROWSE_ROW,    // arg: a card in Browse.
     HIT_STATS_SCOPE,   // The Stats tab: the whole collection, or the chosen deck.
+    HIT_SYNC_CANCEL,   // A sync's Cancel.
+    HIT_SYNC_CHOICE,   // arg: a row of "Which collection to keep?".
     HIT_FLIP,          // The preview: question or answer.
 } HitKind;
 

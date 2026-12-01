@@ -134,12 +134,16 @@ int main(int argc, char **argv)
     bool sound = soundInit();  // Without it, cards are shown without their sounds.
     static App app;
     appInit(&app, g_folder);
+    appStartUpdates(&app, argc > 0 ? argv[0] : NULL);
     if (!sound)
         appNotice(&app, 2, T("The console's sound couldn't start: cards' sounds won't play."));
+
+    appSyncAtStart(&app);
 
     runLoop(&app);
 
     appFree(&app);
+    appStopUpdates();  // Its download cancelled, its thread joined.
     soundExit();
     cardviewExit();
     sysinfoExit();

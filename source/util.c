@@ -92,3 +92,10 @@ bool utilUrlEscape(const char *text, char *out, size_t size)
     out[o] = '\0';
     return true;
 }
+
+void utilWipe(void *data, size_t size)
+{
+    volatile unsigned char *p = data;
+    while (size--)
+        *p++ = 0;
+}

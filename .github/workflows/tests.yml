@@ -32,3 +32,7 @@ jobs:
       # ASan/UBSan with ASLR off, which needs seccomp=unconfined in Docker.
       - name: Run the tests
         run: docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w" -w /w/tests kaicards-host make coverage
+
+      # Against a real Anki sync server, with the anki library as the other device.
+      - name: Run the sync tests
+        run: docker run --rm --security-opt seccomp=unconfined -v "$PWD:/w" -w /w/tests kaicards-host timeout 900 make sync

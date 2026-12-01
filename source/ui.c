@@ -279,6 +279,8 @@ static const char *menuLabel(const App *app, MenuItem item)
     switch (item) {
     case MENU_IMPORT:
         return T("Import a deck");
+    case MENU_SYNC:
+        return T("Sync");
     case MENU_ADD:
         return T("Add a note");
     case MENU_NEW_DECK:
@@ -307,6 +309,14 @@ static const char *menuLabel(const App *app, MenuItem item)
         return T("Settings");
     case MENU_EXIT:
         return T("Exit KaiCards");
+    case MENU_GROUP_ADD:
+        return T("Add");
+    case MENU_GROUP_DECK:
+        return T("Deck");
+    case MENU_GROUP_CARD:
+        return T("Card");
+    case MENU_GROUP_NOTE:
+        return T("Note");
     default:
         return "";
     }
@@ -319,18 +329,38 @@ static void panelBox(int w, int h, int *x, int *y)
     gfxFillRoundRect(*x, *y, w, h, PANEL_RADIUS, COLOR_SURFACE);
 }
 
+// The menu's name and version, or its page's name under a Back pill.
+static void drawMenuHead(const App *app, int x, int y, int w)
+{
+    if (app->menu_page == MENU_TOP) {
+        int name_w = fontDraw(FONT_BOLD, 22, x + 28, y + 24, "KaiCards", COLOR_ACCENT);
+        fontDraw(FONT_REGULAR, 15, x + 28 + name_w + 12, y + 31, KAICARDS_VERSION, COLOR_FAINT);
+        return;
+    }
+    int tx = x + 28 + uiDrawPanelBack(x, y);
+    const Deck *d = app->menu_page == MENU_GROUP_DECK ? appMenuDeck(app) : NULL;
+    char title[DECK_NAME_MAX + 64];
+    if (d)
+        snprintf(title, sizeof(title), "%s: %s", T("Deck"), deckLeaf(d->name));
+    else
+        snprintf(title, sizeof(title), "%s", menuLabel(app, app->menu_page));
+    gfxSetClip(tx, y, x + w - 28 - tx, 80);
+    fontDrawMiddle(FONT_BOLD, 22, tx, y + 40.0f, title, COLOR_TEXT);
+    gfxResetClip();
+}
+
 static void drawMenu(App *app)
 {
     uiDim();
     MenuItem rows[MENU_COUNT];
     int n = appMenuRows(app, rows), x, y;
-    int w = minInt(MENU_W, gfxLayoutWidth() - 40), h = 70 + n * MENU_ROW_H + 20;
+    int top = app->menu_page == MENU_TOP ? 70 : 78;
+    int w = minInt(MENU_W, gfxLayoutWidth() - 40), h = top + n * MENU_ROW_H + 20;
     panelBox(w, h, &x, &y);
     uiHitAdd(x, y, w, h, HIT_MENU_ITEM, -1);
-    int name_w = fontDraw(FONT_BOLD, 22, x + 28, y + 24, "KaiCards", COLOR_ACCENT);
-    fontDraw(FONT_REGULAR, 15, x + 28 + name_w + 12, y + 31, KAICARDS_VERSION, COLOR_FAINT);
+    drawMenuHead(app, x, y, w);
     for (int i = 0; i < n; i++) {
-        int ry = y + 70 + i * MENU_ROW_H;
+        int ry = y + top + i * MENU_ROW_H;
         bool on = i == app->menu_cursor;
         if (on)
             uiRowHighlight(x + 12, ry, w - 24, MENU_ROW_H - 6);
@@ -338,9 +368,11 @@ static void drawMenu(App *app)
             gfxFillRect(x + 28, ry - 4, w - 56, 1, COLOR_SURFACE_HI);
         fontDrawMiddle(on ? FONT_BOLD : FONT_REGULAR, 21, x + 28, ry + (MENU_ROW_H - 6) / 2.0f, menuLabel(app, rows[i]),
                        COLOR_TEXT);
+        if (appMenuIsGroup(rows[i]))
+            gfxFillTriangleRight(x + w - 38, ry + MENU_ROW_H / 2 - 11, 10, 16, on ? COLOR_TEXT : COLOR_DIM);
         uiHitAdd(x + 12, ry, w - 24, MENU_ROW_H - 6, HIT_MENU_ITEM, i);
     }
-    uiDrawFooter(T("[A] Choose  [B] Close  [+] Exit"));
+    uiDrawFooter(app->menu_page == MENU_TOP ? T("[A] Choose  [B] Close  [+] Exit") : T("[A] Choose  [B] Back"));
 }
 
 static void drawTwoChoices(int cursor, const char *title, const char *first, const char *second, HitKind kind)
@@ -481,6 +513,12 @@ void uiDraw(App *app, uint64_t now_ns)
         break;
     case PANEL_PICK:
         uiDrawPick(app);
+        break;
+    case PANEL_SYNCING:
+        uiDrawSyncing(app, now_ns);
+        break;
+    case PANEL_SYNC_CHOOSE:
+        uiDrawSyncChoose(app);
         break;
     case PANEL_NONE:
         break;

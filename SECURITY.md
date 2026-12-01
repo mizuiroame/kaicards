@@ -33,15 +33,36 @@ Under kaiHEN, homebrew runs with broad system access, so a bug in an app that
 reads untrusted files could affect the whole console. KaiCards keeps what it
 touches small:
 
-- **No network.** KaiCards connects to nothing: no sync, no update check, no
-  statistics. Links to web pages in a card are dropped, and a card's HTML can't
-  load anything from the web.
+- **Network: two things only.** The sync server you choose in Settings > Sync
+  (none until you do), and, once a day unless you turn it off in Settings >
+  About, GitHub's API, to ask for KaiCards' latest version (and, if you install
+  it, GitHub's download hosts). No statistics. Links
+  to web pages in a card are dropped, and a card's HTML can't load anything from
+  the web.
+- **The sync password isn't kept**, only the key the server gives for it, in
+  `config/sync.txt`, unencrypted: whoever has the card can sync as you. Signing
+  out, or changing the address, deletes it. The key and the password are sent
+  only to that address, and never to where it redirects.
+- **http or https.** With `http://` your password, key and cards travel
+  unencrypted: use it only on your own network. With `https://` the certificate
+  is checked against the console's root certificates; **Certificate check** off
+  accepts any (for a certificate of your own), which lets someone in between
+  read and change everything.
+- **A full sync replaces one side**, and only after you choose which (a console
+  with no cards, notes, reviews or decks yet takes the server's). Before a
+  download replaces this console's collection, the old one is copied to
+  `collection.before-sync.kaicards` (the last three are kept). If it fails or is cancelled, the cards
+  here go back to how they were; pictures and sounds sync after them, and what
+  already came stays.
+- **Updates** install only when you ask, from this repository's releases, over
+  `KaiCards.nro` in `sdmc:/switch/` (never another file), after checking the size and the SHA-256 GitHub gives. The releases aren't signed.
 - **What it reads:** the decks you put in `sdmc:/kaicards/`, only when you
   choose one to import.
 - **What it writes**, in the `config` folder next to its NRO: the collection
   (`collection.kaicards`, an SQLite file), the decks' pictures and sounds under
-  `media/`, the settings, and `kaicards.log`, which lists failures to find
-  problems (file names and error messages, not your cards). Nothing there is
+  `media/`, the settings, `sync.txt`, a copy of the collection while it's uploaded
+  (`upload.anki2`), and `kaicards.log`, which lists failures to find problems
+  (file names, error messages and counts, not your cards). Nothing there is
   encrypted: whoever has the card can read your notes and your study history.
 - **Media names come from KaiCards, not from the deck.** A deck's pictures and
   sounds are saved under names KaiCards makes (a hash, in 256 subfolders), and
@@ -62,12 +83,21 @@ media; Anki's newest format compresses each of them with zstd.
   `@import` (2 MB). No JavaScript runs.
 - **Pictures** are decoded by MuPDF, and WebP by libwebp (32 MB and 16
   megapixels at most); **sounds** by dr_mp3, dr_wav and stb_vorbis.
+- **The sync server is trusted like a deck, and more**: what it sends is drawn
+  and played like an imported deck, and a normal sync adds, changes and deletes
+  cards and media as it says. Only sync with a server of yours.
+- **Its answers**: zstd with limits on the decompressed size (64 MB, 128 MB for
+  media), JSON, and zips of media read by libarchive (25 files, 100 MB each, 160
+  MB in all).
+  Media keep KaiCards' own file names, as an import's do.
+- **libcurl** is devkitPro's (7.69.1, from 2020): vulnerabilities have been fixed
+  in curl since. KaiCards only lets it use http and https.
 - **Hardening.** The `.nro` is built with `-fstack-protector-strong` and
   `-fwrapv`. The host tests import real decks written by the official `anki`
   library and run under AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Libraries.** MuPDF, SQLite, zstd, libwebp and the others are listed with
   their licenses in [docs/legal.md](docs/legal.md).
 
-The main remaining risk is in the libraries that parse a deck: MuPDF (HTML,
-CSS and pictures), SQLite and the sound decoders. Only import decks from
+The main remaining risks are the old libcurl and the libraries that parse a
+deck: MuPDF (HTML, CSS and pictures), SQLite and the sound decoders. Only import decks from
 sources you trust.

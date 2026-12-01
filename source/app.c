@@ -234,9 +234,9 @@ static void confirmChosen(App *app)
                                                                                      : 0;
         char sql[320];
         snprintf(sql, sizeof(sql),
-                 "SAVEPOINT sp_delnote; DELETE FROM revlog WHERE cid IN (SELECT id FROM cards WHERE nid = %lld);"
-                 " DELETE FROM cards WHERE nid = %lld; DELETE FROM notes WHERE id = %lld; RELEASE sp_delnote;",
-                 (long long)nid, (long long)nid, (long long)nid);
+                 "SAVEPOINT sp_delnote; DELETE FROM cards WHERE nid = %lld; DELETE FROM notes WHERE id = %lld;"
+                 " RELEASE sp_delnote;",  // Its reviews stay, as in Anki.
+                 (long long)nid, (long long)nid);
         if (nid && colExec(&app->col, sql)) {
             appNotice(app, NOTICE_DONE, T("Note deleted."));
             if (app->studying)  // Its answers can't come back.
@@ -261,39 +261,97 @@ static void confirmChosen(App *app)
 
 // --- The + menu ---
 
-int appMenuRows(const App *app, MenuItem *out)
+const Deck *appMenuDeck(const App *app)
+{
+    if (app->view == VIEW_HOME)
+        return app->tab == TAB_DECKS ? cursorDeck(app) : NULL;
+    for (int i = 0; i < app->deck_count; i++)
+        if (app->decks[i].id == app->current_deck)
+            return &app->decks[i];
+    return NULL;
+}
+
+bool appMenuIsGroup(MenuItem item)
+{
+    return item == MENU_GROUP_ADD || item == MENU_GROUP_DECK || item == MENU_GROUP_CARD ||
+           item == MENU_GROUP_NOTE;
+}
+
+static int menuTopRows(const App *app, MenuItem *out)
 {
     int n = 0;
     if (app->view == VIEW_REVIEW && app->has_card) {
         out[n++] = MENU_UNDO;
-        out[n++] = MENU_EDIT_NOTE;
-        out[n++] = MENU_FLAG;
-        out[n++] = MENU_BURY;
-        out[n++] = MENU_SUSPEND;
-        out[n++] = MENU_DELETE_NOTE;
+        out[n++] = MENU_GROUP_CARD;
+        out[n++] = MENU_GROUP_NOTE;
         out[n++] = MENU_DECK_OPTIONS;
-    } else if (app->view == VIEW_HOME && app->tab == TAB_BROWSE && app->browse_count) {
-        out[n++] = MENU_EDIT_NOTE;
-        out[n++] = MENU_SUSPEND;
-        out[n++] = MENU_DELETE_NOTE;
-        out[n++] = MENU_ADD;
     } else if (app->view == VIEW_OVERVIEW) {
-        out[n++] = MENU_DECK_OPTIONS;
         out[n++] = MENU_ADD;
-        out[n++] = MENU_RENAME_DECK;
-        out[n++] = MENU_DELETE_DECK;
+        out[n++] = MENU_GROUP_DECK;
     } else if (app->view == VIEW_HOME) {
-        out[n++] = MENU_IMPORT;
-        out[n++] = MENU_ADD;
-        out[n++] = MENU_NEW_DECK;
-        if (cursorDeck(app) && app->tab == TAB_DECKS) {
-            out[n++] = MENU_RENAME_DECK;
-            out[n++] = MENU_DELETE_DECK;
+        if (app->tab == TAB_BROWSE && app->browse_count) {
+            out[n++] = MENU_SUSPEND;
+            out[n++] = MENU_GROUP_NOTE;
         }
+        if (appMenuDeck(app))
+            out[n++] = MENU_GROUP_DECK;
+        out[n++] = MENU_GROUP_ADD;
+        out[n++] = MENU_SYNC;
     }
     out[n++] = MENU_SETTINGS;
     out[n++] = MENU_EXIT;
     return n;
+}
+
+int appMenuRows(const App *app, MenuItem *out)
+{
+    int n = 0;
+    switch (app->menu_page) {
+    case MENU_GROUP_ADD:
+        out[n++] = MENU_ADD;
+        out[n++] = MENU_NEW_DECK;
+        out[n++] = MENU_IMPORT;
+        return n;
+    case MENU_GROUP_DECK:
+        out[n++] = MENU_DECK_OPTIONS;
+        out[n++] = MENU_RENAME_DECK;
+        out[n++] = MENU_DELETE_DECK;
+        return n;
+    case MENU_GROUP_CARD:
+        out[n++] = MENU_FLAG;
+        out[n++] = MENU_BURY;
+        out[n++] = MENU_SUSPEND;
+        return n;
+    case MENU_GROUP_NOTE:
+        out[n++] = MENU_EDIT_NOTE;
+        out[n++] = MENU_DELETE_NOTE;
+        return n;
+    default:
+        return menuTopRows(app, out);
+    }
+}
+
+static void openMenu(App *app)
+{
+    app->panel = PANEL_MENU;
+    app->menu_page = MENU_TOP;
+    app->menu_cursor = 0;
+}
+
+// From a group's page to the first one, on the group's row; from that one, out.
+static void menuBack(App *app)
+{
+    if (app->menu_page == MENU_TOP) {
+        app->panel = PANEL_NONE;
+        return;
+    }
+    MenuItem rows[MENU_COUNT], from = app->menu_page;
+    app->menu_page = MENU_TOP;
+    app->menu_cursor = 0;
+    int n = appMenuRows(app, rows);
+    for (int i = 0; i < n; i++)
+        if (rows[i] == from)
+            app->menu_cursor = i;
 }
 
 static void flagCard(App *app)
@@ -305,11 +363,19 @@ static void flagCard(App *app)
 
 static void menuChosen(App *app, MenuItem item)
 {
+    if (appMenuIsGroup(item)) {
+        app->menu_page = item;
+        app->menu_cursor = 0;
+        return;
+    }
     app->panel = PANEL_NONE;
     const Deck *d = cursorDeck(app);
     switch (item) {
     case MENU_IMPORT:
         appOpenImport(app);
+        break;
+    case MENU_SYNC:
+        appSyncNow(app);
         break;
     case MENU_ADD:
         appOpenEditor(app, 0);
@@ -427,10 +493,12 @@ void appInit(App *app, const char *folder)
     snprintf(app->search, sizeof(app->search), "deck:*");
     appRefreshDecks(app);
     app->browse_stale = app->stats_stale = true;
+    appSyncLoad(app);
 }
 
 void appFree(App *app)
 {
+    appSyncStop(app);
     appImportStop(app);  // Before the collection closes under its thread.
     appStopStudy(app);
     if (app->view == VIEW_EDITOR)
@@ -455,8 +523,10 @@ void appUpdate(App *app, uint64_t now_ns)
 {
     app->now_ns = now_ns;
     appImportUpdate(app);
-    if (app->panel == PANEL_IMPORTING)
-        return;  // The collection is the import's until it's done.
+    appSyncUpdate(app);
+    if (app->import_running || app->sync_running)
+        return;  // The collection is the import's, or the sync's, until it's done.
+    appUpdatesTick(app);
     // A list gliding after a flick.
     int step = kineticStep(&app->kinetic, now_ns);
     if (step) {
@@ -670,7 +740,7 @@ static void menuButtons(App *app, uint64_t pressed)
     else if (pressed & HidNpadButton_A)
         menuChosen(app, rows[app->menu_cursor < n ? app->menu_cursor : 0]);
     else if (pressed & HidNpadButton_B)
-        app->panel = PANEL_NONE;
+        menuBack(app);
     else if (pressed & HidNpadButton_Plus) {  // + again: "Exit KaiCards?", as the other Kai apps.
         app->panel = PANEL_EXIT;
         app->menu_cursor = 0;
@@ -702,7 +772,6 @@ static void rowsButtons(App *app, uint64_t pressed, bool options)
     PanelRow rows[PANEL_ROWS_MAX];
     int n = options ? appOptionsRows(app, rows) : appSettingsRows(app, rows);
     int *cursor = options ? &app->options_cursor : &app->settings_cursor;
-    int *page = options ? &app->options_page : &app->settings_page;
     if (*cursor >= n)
         *cursor = n ? n - 1 : 0;
     if (pressed & BUTTONS_UP)
@@ -720,11 +789,8 @@ static void rowsButtons(App *app, uint64_t pressed, bool options)
     } else if (pressed & HidNpadButton_B) {
         if (options) {
             appOptionsBack(app);
-        } else if (*page != 0) {
-            *page = 0;
-            *cursor = 0;
         } else {
-            app->panel = PANEL_NONE;
+            appSettingsBack(app);
         }
     }
 }
@@ -753,6 +819,13 @@ void appHandleButtons(App *app, uint64_t pressed, uint64_t now_ns)
     switch (app->panel) {
     case PANEL_IMPORTING:
         return;  // It can't be stopped halfway: the collection would be left half-written.
+    case PANEL_SYNCING:
+        if (pressed & HidNpadButton_B)
+            appSyncCancel(app);
+        return;
+    case PANEL_SYNC_CHOOSE:
+        appSyncChooseButtons(app, pressed);
+        return;
     case PANEL_MENU:
         menuButtons(app, pressed);
         return;
@@ -778,8 +851,7 @@ void appHandleButtons(App *app, uint64_t pressed, uint64_t now_ns)
         break;
     }
     if (pressed & HidNpadButton_Plus) {
-        app->panel = PANEL_MENU;
-        app->menu_cursor = 0;
+        openMenu(app);
         return;
     }
     switch (app->view) {
@@ -812,7 +884,7 @@ static void tapped(App *app, const HitRegion *r)
     case HIT_OVERLAY_OUT:
         if (app->panel == PANEL_OPTIONS)
             appOptionsBack(app);
-        else if (app->panel != PANEL_IMPORTING)
+        else if (app->panel != PANEL_IMPORTING && app->panel != PANEL_SYNCING)
             app->panel = app->panel == PANEL_PICK && app->pick == PICK_PRESET ? PANEL_OPTIONS : PANEL_NONE;
         return;
     case HIT_EXIT:
@@ -820,8 +892,7 @@ static void tapped(App *app, const HitRegion *r)
         app->menu_cursor = 0;
         return;
     case HIT_MENU_BUTTON:
-        app->panel = PANEL_MENU;
-        app->menu_cursor = 0;
+        openMenu(app);
         return;
     case HIT_MENU_ITEM: {
         MenuItem rows[MENU_COUNT];
@@ -916,7 +987,16 @@ static void tapped(App *app, const HitRegion *r)
         return;
     }
     case HIT_PANEL_BACK:
-        rowsButtons(app, HidNpadButton_B, app->panel == PANEL_OPTIONS);
+        if (app->panel == PANEL_MENU)
+            menuBack(app);
+        else
+            rowsButtons(app, HidNpadButton_B, app->panel == PANEL_OPTIONS);
+        return;
+    case HIT_SYNC_CANCEL:
+        appSyncCancel(app);
+        return;
+    case HIT_SYNC_CHOICE:
+        appSyncChoose(app, r->arg);
         return;
     case HIT_IMPORT_FILE:
         app->import_cursor = r->arg;

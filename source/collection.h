@@ -16,7 +16,7 @@
 #define NOTETYPE_NAME_MAX 128
 #define FIELD_NAME_MAX 96
 #define TEMPLATE_NAME_MAX 96
-#define GUID_MAX 24
+#define GUID_MAX 128  // Anki's have 10; other programs make longer ones, which must sync whole.
 #define DEFAULT_DECK_ID 1
 #define DEFAULT_PRESET_ID 1
 

@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "lang.h"
 #include "ui_buttons.h"
 #include "ui_hit.h"
 #include "util.h"
@@ -124,4 +125,14 @@ void uiDrawSpinner(float cx, float cy, float r, uint64_t now_ns, Color color)
         int d = (int)(r * 0.32f);
         gfxBlendRect(x - d / 2, y - d / 2, d, d, color, alpha);
     }
+}
+
+int uiDrawPanelBack(int x, int y)
+{
+    int bw = fontTextWidth(FONT_BOLD, 16, T("Back")) + 44;
+    gfxFillRoundRect(x + 28, y + 22, bw, 36, 18, COLOR_SURFACE_HI);
+    gfxFillTriangleLeft(x + 42, y + 33, 10, 14, COLOR_TEXT);
+    fontDrawMiddle(FONT_BOLD, 16, x + 60, y + 40.0f, T("Back"), COLOR_TEXT);
+    uiHitAdd(x + 20, y + 14, bw + 16, 52, HIT_PANEL_BACK, 0);
+    return bw + 18;
 }

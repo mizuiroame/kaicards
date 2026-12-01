@@ -20,6 +20,9 @@ typedef struct {
     char background[128];  // An image in the Backgrounds folder, "" none.
     int background_blur;   // background.h's.
     char language[64];     // languages.h's id.
+    bool update_check;         // Look for a new version once a day.
+    long long update_checked;  // When it last looked (seconds since 1970), 0 never.
+    char update_tag[32];       // The newer version it found ("v1.1.0"), "" none.
     char last_import[256]; // The last deck file imported, to find it in the list.
 } Prefs;
 

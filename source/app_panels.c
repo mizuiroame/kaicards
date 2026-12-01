@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The panels in pages: KaiCards' Settings (Study, Display, About) and a deck's
+// The panels in pages: KaiCards' Settings (Sync, Study, Display, About) and a deck's
 // options (its preset: daily limits, new cards, lapses, the scheduler,
 // burying), and the lists chosen from (a deck, a note type, a preset, a
 // language, a background).
@@ -15,8 +15,8 @@
 #include "languages.h"
 #include "theme.h"
 
-enum { SET_MAIN, SET_STUDY, SET_DISPLAY, SET_ABOUT };
 enum {
+    S_OPEN_SYNC,
     S_OPEN_STUDY,
     S_OPEN_DISPLAY,
     S_OPEN_ABOUT,
@@ -86,8 +86,53 @@ static void name(PanelRow *r, const char *english)
 
 const char *appSettingsTitle(const App *app)
 {
-    static const char *const TITLES[] = {N_("Settings"), N_("Study"), N_("Display"), N_("About")};
+    static const char *const TITLES[] = {N_("Settings"), N_("Sync"),  N_("Study"),
+                                         N_("Display"),  N_("About"), N_("Credits and licenses")};
     return TITLES[app->settings_page];
+}
+
+static int syncRows(const App *app, PanelRow *rows)
+{
+    int n = 0;
+    const SyncPrefs *s = &app->sync;
+    rows[n] = row(S_SYNC_ADDRESS, ROW_PICK, N_("Server"),
+                  N_("Your own Anki sync server: Anki on a PC has one inside. AnkiWeb doesn't allow other apps."));
+    if (s->address[0])
+        snprintf(rows[n++].value, sizeof(rows[0].value), "%s", s->address);
+    else
+        name(&rows[n++], N_("None"));
+    rows[n] = row(S_SYNC_ACCOUNT, ROW_PICK, N_("Account"),
+                  N_("Signs in and syncs. The password isn't kept: only the key the server gives for it."));
+    if (s->key[0])
+        snprintf(rows[n++].value, sizeof(rows[0].value), "%s", s->user);
+    else
+        name(&rows[n++], N_("Not signed in"));
+    rows[n] = row(S_SYNC_CERTIFICATE, ROW_STEP, N_("Certificate check"),
+                  N_("For https. Off only for a server of yours whose certificate you made yourself."));
+    name(&rows[n++], s->check_certificate ? N_("On") : N_("Off"));
+    rows[n] = row(S_SYNC_START, ROW_STEP, N_("Sync at start"), N_("Syncs each time KaiCards opens."));
+    name(&rows[n++], s->at_start ? N_("On") : N_("Off"));
+    rows[n] = row(S_SYNC_NOW, ROW_ACTION, N_("Sync now"),
+                  N_("Sends what you studied here and brings what you studied elsewhere."));
+    if (s->key[0])
+        appSyncLastText(app, rows[n].value, sizeof(rows[0].value));
+    n++;
+    if (s->key[0])
+        rows[n++] = row(S_SYNC_SIGN_OUT, ROW_ACTION, N_("Sign out"), N_("Forgets the server's key. Your cards stay here."));
+    return n;
+}
+
+static int aboutRows(const App *app, PanelRow *rows)
+{
+    int n = 0;
+    rows[n++] = row(S_CREDITS, ROW_OPEN, N_("Credits and licenses"), N_("Who made KaiCards, and its licenses."));
+    rows[n] = row(S_UPDATE_AUTO, ROW_STEP, N_("Look for new versions"),
+                  N_("Asks GitHub once a day whether there's a newer KaiCards, and says so."));
+    name(&rows[n++], app->prefs.update_check ? N_("On") : N_("Off"));
+    rows[n] = row(S_UPDATE_NOW, ROW_ACTION, N_("New version"),
+                  N_("A looks for one now, or installs the one found (checked against GitHub's SHA-256)."));
+    appUpdatesValue(app, rows[n].value, sizeof(rows[0].value));
+    return n + 1;
 }
 
 int appSettingsRows(App *app, PanelRow *rows)
@@ -96,11 +141,18 @@ int appSettingsRows(App *app, PanelRow *rows)
     const Prefs *p = &app->prefs;
     switch (app->settings_page) {
     case SET_MAIN:
+        rows[n] = row(S_OPEN_SYNC, ROW_OPEN, N_("Sync"),
+                      N_("Studying here and on your other devices, with a server of yours."));
+        name(&rows[n++], app->sync.key[0] ? N_("Signed in") : N_("Off"));
         rows[n++] = row(S_OPEN_STUDY, ROW_OPEN, N_("Study"), N_("How cards are shown while studying."));
         rows[n++] = row(S_OPEN_DISPLAY, ROW_OPEN, N_("Display"), N_("Language, colors, clock and background."));
-        rows[n] = row(S_OPEN_ABOUT, ROW_OPEN, N_("About"), N_("KaiCards, who made it, and its licenses."));
+        rows[n] = row(S_OPEN_ABOUT, ROW_OPEN, N_("About"), N_("KaiCards' version, updates, credits and licenses."));
         snprintf(rows[n++].value, sizeof(rows[0].value), "KaiCards %s", KAICARDS_VERSION);
         break;
+    case SET_SYNC:
+        return syncRows(app, rows);
+    case SET_ABOUT:
+        return aboutRows(app, rows);
     case SET_STUDY:
         rows[n] = row(S_NIGHT, ROW_STEP, N_("Card colors"),
                       N_("Night shows cards light on dark, as Anki's night mode; or each deck's own colors."));
@@ -114,8 +166,9 @@ int appSettingsRows(App *app, PanelRow *rows)
         name(&rows[n++], p->show_counts ? N_("Shown") : N_("Hidden"));
         rows[n] = row(S_ZOOM, ROW_STEP, N_("Card text size"), N_("Makes cards' text and pictures larger or smaller."));
         snprintf(rows[n++].value, sizeof(rows[0].value), "%d%%", prefsZoomPercent(p->card_zoom));
-        rows[n] = row(S_ROLLOVER, ROW_STEP, N_("A new day starts at"),
-                      N_("Cards studied before this hour count for the day before, as in Anki (4 a.m.)."));
+        rows[n] = row(S_ROLLOVER, app->sync.key[0] ? ROW_INFO : ROW_STEP, N_("A new day starts at"),
+                      app->sync.key[0] ? N_("The sync server's: change it in Anki.")
+                                       : N_("Cards studied before this hour count for the day before, as in Anki (4 a.m.)."));
         snprintf(rows[n++].value, sizeof(rows[0].value), "%02d:00", p->rollover);
         break;
     case SET_DISPLAY:
@@ -136,17 +189,36 @@ int appSettingsRows(App *app, PanelRow *rows)
             name(&rows[n++], backgroundBlurName(p->background_blur));
         }
         break;
-    default:  // About: drawn as text (ui_panels.c).
+    default:  // Credits: drawn as text (ui_panels.c).
         break;
     }
     return n;
 }
 
-static void saveSettings(App *app)
+void appSaveSettings(App *app)
 {
     char path[APP_FOLDER_MAX + 32];
     snprintf(path, sizeof(path), "%s/settings.txt", app->folder);
     prefsSave(&app->prefs, path);
+}
+
+static void openPage(App *app, int page)
+{
+    app->settings_page = page;
+    app->settings_cursor = 0;
+}
+
+void appSettingsBack(App *app)
+{
+    int page = app->settings_page;
+    if (page == SET_MAIN) {
+        app->panel = PANEL_NONE;
+    } else if (page == SET_CREDITS) {
+        openPage(app, SET_ABOUT);
+    } else {
+        openPage(app, SET_MAIN);
+        app->settings_cursor = page - SET_SYNC;  // The row it was opened from.
+    }
 }
 
 static int wrap(int v, int dir, int count)
@@ -164,17 +236,34 @@ void appSettingsActivate(App *app, int index, int dir)
     int step = dir ? dir : 1;
     bool redraw = false;
     switch (rows[index].id) {
+    case S_OPEN_SYNC:
+        openPage(app, SET_SYNC);
+        return;
+    case S_CREDITS:
+        openPage(app, SET_CREDITS);
+        return;
+    case S_UPDATE_AUTO:
+        p->update_check = !p->update_check;
+        break;
+    case S_UPDATE_NOW:
+        appUpdatesActivate(app);
+        return;
+    case S_SYNC_ADDRESS:
+    case S_SYNC_ACCOUNT:
+    case S_SYNC_CERTIFICATE:
+    case S_SYNC_START:
+    case S_SYNC_NOW:
+    case S_SYNC_SIGN_OUT:
+        appSyncActivate(app, rows[index].id);
+        return;
     case S_OPEN_STUDY:
-        app->settings_page = SET_STUDY;
-        app->settings_cursor = 0;
+        openPage(app, SET_STUDY);
         return;
     case S_OPEN_DISPLAY:
-        app->settings_page = SET_DISPLAY;
-        app->settings_cursor = 0;
+        openPage(app, SET_DISPLAY);
         return;
     case S_OPEN_ABOUT:
-        app->settings_page = SET_ABOUT;
-        app->settings_cursor = 0;
+        openPage(app, SET_ABOUT);
         return;
     case S_NIGHT:
         p->night = !p->night;
@@ -194,6 +283,8 @@ void appSettingsActivate(App *app, int index, int dir)
         redraw = true;
         break;
     case S_ROLLOVER:
+        if (app->sync.key[0])  // The server's.
+            return;
         p->rollover = wrap(p->rollover, step, 24);
         app->col.rollover = p->rollover;
         colSetMetaInt(&app->col, "rollover", p->rollover);
@@ -219,7 +310,7 @@ void appSettingsActivate(App *app, int index, int dir)
     default:
         break;
     }
-    saveSettings(app);
+    appSaveSettings(app);
     if (redraw && (app->view == VIEW_REVIEW || app->view == VIEW_PREVIEW))
         appRenderCard(app);
 }
@@ -650,7 +741,7 @@ void appPickChoose(App *app, int index)
     case PICK_LANGUAGE:
         if (languageUse(languageId((int)id)))
             snprintf(app->prefs.language, sizeof(app->prefs.language), "%s", languageId((int)id));
-        saveSettings(app);
+        appSaveSettings(app);
         app->panel = PANEL_SETTINGS;
         break;
     case PICK_BACKGROUND:
@@ -662,7 +753,7 @@ void appPickChoose(App *app, int index)
             appNotice(app, NOTICE_ERROR, T("That picture can't be read."));
             app->prefs.background[0] = 0;
         }
-        saveSettings(app);
+        appSaveSettings(app);
         app->panel = PANEL_SETTINGS;
         break;
     }

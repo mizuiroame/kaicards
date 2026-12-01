@@ -9,15 +9,16 @@ SAN     := -fsanitize=address,undefined -fno-omit-frame-pointer
 SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION \
                 -DSQLITE_OMIT_WAL -DSQLITE_DEFAULT_MEMSTATUS=0
 CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP) -I$(TP)/sqlite $(SAN)
-LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lm
+LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lcurl -lm
 OBJDIR  := build
 
-TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c
-TESTS   := test_main.c test_core.c test_collection.c test_cardview.c
+SYNC    := syncstore.c syncjson.c syncapply.c syncfile.c syncaddr.c syncrun.c syncmedia.c synchttp.c synczip.c sha1.c fileio.c net.c util.c lang.c syncprefs.c update.c updaterelease.c
+TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c $(SYNC)
+TESTS   := test_main.c test_core.c test_collection.c test_cardview.c test_syncparts.c
 
 NOASLR  := setarch $$(uname -m) -R
 
-.PHONY: run coverage clean fixtures
+.PHONY: sync run coverage clean fixtures
 
 run: $(OBJDIR)/test_main fixtures
 	rm -rf /tmp/kaicards_test && mkdir -p /tmp/kaicards_test
@@ -41,6 +42,14 @@ $(OBJDIR)/test_main: $(TESTS) check.h $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/s
 	cd $(OBJDIR) && $(CC) $(CFLAGS) --coverage -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite \
 		$(addprefix ../,$(TESTS)) $(addprefix ../$(SRC)/,$(TESTED)) sqlite3.o \
 		-o test_main $(LDFLAGS) --coverage
+
+# Against a real Anki sync server (the anki library's), with Anki's own library as the other device.
+sync: $(OBJDIR)/sync_cli fixtures
+	python3 test_sync.py $(OBJDIR)/sync_cli $(OBJDIR)/fixtures
+
+$(OBJDIR)/sync_cli: sync_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o
+	@mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) sync_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o -Wl,--wrap=fopen -o $@ $(LDFLAGS)
 
 clean:
 	rm -rf $(OBJDIR)

@@ -79,6 +79,7 @@ PAIRS = {
     "Answer": "Respuesta",
     "Answer undone.": "Respuesta deshecha.",
     "Back": "Atrás",
+    "Note": "Nota",
     "Background": "Fondo",
     "Background blur": "Desenfoque del fondo",
     "Blue": "Azul",
@@ -180,7 +181,6 @@ PAIRS = {
     "KaiCards uses FSRS-6's defaults, or the ones a deck brought from Anki.":
         "KaiCards usa los valores predeterminados de FSRS-6, o los que trajo un mazo de Anki.",
     "KaiCards' language. Decks keep their own.": "El idioma de KaiCards. Los mazos conservan el suyo.",
-    "KaiCards, who made it, and its licenses.": "KaiCards, quién lo hizo y sus licencias.",
     "Keep the SD card in until it's done.": "No saques la tarjeta SD hasta que termine.",
     "Language": "Idioma",
     "Language, colors, clock and background.": "Idioma, colores, reloj y fondo.",
@@ -224,9 +224,9 @@ PAIRS = {
         "No hay mazos aquí. Copia archivos .apkg o .colpkg de Anki (Archivo > Exportar) a esta carpeta.",
     "None": "Ninguno",
     "Not affiliated with Anki's makers, nor with Nintendo. \"Anki\" is their name: KaiCards only reads the "
-    "decks it makes. Add-ons and card scripts (JavaScript) don't run here.":
+    "decks it makes, and syncs with a server of yours (network: curl). Add-ons and card scripts (JavaScript) don't run here.":
         "Sin relación con los creadores de Anki, ni con Nintendo. \"Anki\" es su nombre: KaiCards solo lee "
-        "los mazos que hace. Los complementos y los scripts de las tarjetas (JavaScript) no funcionan aquí.",
+        "los mazos que hace, y sincroniza con un servidor tuyo (red: curl). Los complementos y los scripts de las tarjetas (JavaScript) no funcionan aquí.",
     "Not enough memory to import.": "No hay memoria suficiente para importar.",
     "Note deleted.": "Nota borrada.",
     "Note type": "Tipo de nota",
@@ -351,6 +351,234 @@ PAIRS = {
     "Saved, with 1 new card.": "Guardada, con 1 tarjeta nueva.",
     "Saved, with %d new cards.": "Guardada, con %d tarjetas nuevas.",
     "The first %d cards": "Las primeras %d tarjetas",
+    "%s installed: open KaiCards again":
+        "%s instalada: vuelve a abrir KaiCards",
+    "%s is out":
+        "Salió la %s",
+    "%s is out, in Brewstore":
+        "Salió la %s, en Brewstore",
+    "%s is out: A installs it":
+        "Salió la %s: A la instala",
+    "%s is out: A looks again":
+        "Salió la %s: A busca de nuevo",
+    "[B] Cancel":
+        "[B] Cancelar",
+    "A looks for one now, or installs the one found (checked against GitHub's SHA-256).":
+        "A busca ahora, o instala la encontrada (comprobada con el SHA-256 de GitHub).",
+    "A note type's fields changed.":
+        "Cambiaron los campos de un tipo de nota.",
+    "Account":
+        "Cuenta",
+    "Already in sync.":
+        "Ya estaba todo sincronizado.",
+    "Already on it.":
+        "Ya está en eso.",
+    "AnkiWeb only allows Anki's own apps: KaiCards syncs with a server of yours.":
+        "AnkiWeb solo permite las apps de Anki: KaiCards sincroniza con un servidor tuyo.",
+    "Another device is syncing. Try again in a few minutes.":
+        "Otro dispositivo está sincronizando. Prueba de nuevo en unos minutos.",
+    "Asks GitHub once a day whether there's a newer KaiCards, and says so.":
+        "Pregunta a GitHub una vez al día si hay un KaiCards más nuevo, y te avisa.",
+    "Cancelling...":
+        "Cancelando...",
+    "Cards and reviews: %d sent, %d received":
+        "Tarjetas y repasos: %d enviados, %d recibidos",
+    "Cards on this console: %d.":
+        "Tarjetas en esta consola: %d.",
+    "Certificate check":
+        "Comprobar certificado",
+    "Close KaiCards and open it again to use the new version.":
+        "Cierra KaiCards y vuelve a abrirlo para usar la versión nueva.",
+    "Connecting...":
+        "Conectando...",
+    "Couldn't look: A tries again":
+        "No se pudo buscar: A reintenta",
+    "Credits and licenses":
+        "Créditos y licencias",
+    "Download from the server":
+        "Bajar del servidor",
+    "Downloading %s... %d%%":
+        "Bajando la %s... %d%%",
+    "For https. Off only for a server of yours whose certificate you made yourself.":
+        "Para https. Apágalo solo con un servidor tuyo cuyo certificado hiciste tú.",
+    "Forgets the server's key. Your cards stay here.":
+        "Olvida la clave del servidor. Tus tarjetas se quedan aquí.",
+    "GitHub couldn't be reached.":
+        "No se pudo conectar con GitHub.",
+    "GitHub's answer about the latest version couldn't be used.":
+        "La respuesta de GitHub sobre la última versión no se pudo usar.",
+    "Its password (it isn't kept)":
+        "Su contraseña (no se guarda)",
+    "KaiCards %s is installed: it runs from the next start.":
+        "KaiCards %s está instalada: se usa la próxima vez que lo abras.",
+    "KaiCards %s is out, on its GitHub page.":
+        "Salió KaiCards %s, en su página de GitHub.",
+    "KaiCards %s is out: Settings > About installs it.":
+        "Salió KaiCards %s: Ajustes > Acerca de la instala.",
+    "KaiCards %s is out: update it in Brewstore.":
+        "Salió KaiCards %s: actualízala en Brewstore.",
+    "KaiCards is up to date.":
+        "KaiCards está al día.",
+    "KaiCards' version, updates, credits and licenses.":
+        "La versión de KaiCards, actualizaciones, créditos y licencias.",
+    "Look for new versions":
+        "Buscar versiones nuevas",
+    "Looking...":
+        "Buscando...",
+    "Never":
+        "Nunca",
+    "New version":
+        "Versión nueva",
+    "Not installed: A tries again":
+        "No se instaló: A reintenta",
+    "Not signed in":
+        "Sin iniciar sesión",
+    "Nothing answers at the server's address.":
+        "Nada responde en la dirección del servidor.",
+    "Nothing changes on either side.":
+        "Nada cambia en ningún lado.",
+    "One of the two must be kept whole, and replaces the other.":
+        "Hay que conservar una de las dos colecciones entera, y reemplaza a la otra.",
+    "Pictures and sounds couldn't be synced.":
+        "No se pudieron sincronizar las imágenes y los sonidos.",
+    "Pictures and sounds didn't match: the next sync checks all of them.":
+        "Las imágenes y los sonidos no coinciden: la próxima sincronización los revisa todos.",
+    "Pictures and sounds: %d sent, %d received":
+        "Imágenes y sonidos: %d enviados, %d recibidos",
+    "Save or close the note first.":
+        "Primero guarda o cierra la nota.",
+    "Sending the collection: %d%%":
+        "Enviando la colección: %d%%",
+    "Sends what you studied here and brings what you studied elsewhere.":
+        "Envía lo que estudiaste aquí y trae lo que estudiaste en otros lados.",
+    "Server":
+        "Servidor",
+    "Sign out":
+        "Cerrar sesión",
+    "Signed in":
+        "Sesión iniciada",
+    "Signed out. Your cards stay here.":
+        "Sesión cerrada. Tus tarjetas se quedan aquí.",
+    "Signs in and syncs. The password isn't kept: only the key the server gives for it.":
+        "Inicia sesión y sincroniza. La contraseña no se guarda: solo la clave que da el servidor.",
+    "Stopped: the cards synced, not all the pictures and sounds.":
+        "Detenida: se sincronizaron las tarjetas, no todas las imágenes y sonidos.",
+    "Studying here and on your other devices, with a server of yours.":
+        "Estudiar aquí y en tus otros dispositivos, con un servidor tuyo.",
+    "Sync":
+        "Sincronización",
+    "Sync at start":
+        "Sincronizar al abrir",
+    "Sync cancelled: nothing changed here.":
+        "Sincronización cancelada: nada cambió aquí.",
+    "Sync now":
+        "Sincronizar ahora",
+    "Synced.":
+        "Sincronizado.",
+    "Synced: %d sent, %d received.":
+        "Sincronizado: %d enviados, %d recibidos.",
+    "Syncing...":
+        "Sincronizando...",
+    "Syncs each time KaiCards opens.":
+        "Sincroniza cada vez que se abre KaiCards.",
+    "That isn't an address: use http:// or https://, the server and its port.":
+        "Eso no es una dirección: usa http:// o https://, el servidor y su puerto.",
+    "The answer isn't an Anki sync server's.":
+        "La respuesta no es de un servidor de sincronización de Anki.",
+    "The changes couldn't be written to the card.":
+        "No se pudieron guardar los cambios en la tarjeta SD.",
+    "The collection couldn't be copied first: is the SD card full?":
+        "No se pudo copiar antes la colección: ¿está llena la tarjeta SD?",
+    "The collection couldn't be read.":
+        "No se pudo leer la colección.",
+    "The collection couldn't be written.":
+        "No se pudo escribir la colección.",
+    "The collection is too big for the server.":
+        "La colección es demasiado grande para el servidor.",
+    "The console's clock and the server's differ by more than 5 minutes: set the console's.":
+        "El reloj de la consola y el del servidor difieren en más de 5 minutos: ajusta el de la consola.",
+    "The download didn't match GitHub's checksum: nothing was changed.":
+        "La descarga no coincide con la suma de GitHub: no se cambió nada.",
+    "The network can't be used.":
+        "No se puede usar la red.",
+    "The new version couldn't be downloaded.":
+        "No se pudo bajar la versión nueva.",
+    "The new version couldn't be written to the card: nothing was changed.":
+        "No se pudo guardar la versión nueva en la tarjeta SD: no se cambió nada.",
+    "The pictures and sounds didn't sync:":
+        "Las imágenes y los sonidos no se sincronizaron:",
+    "The secure connection failed.":
+        "Falló la conexión segura.",
+    "The server didn't answer in time.":
+        "El servidor no respondió a tiempo.",
+    "The server didn't take the user and password.":
+        "El servidor no aceptó el usuario y la contraseña.",
+    "The server had an error.":
+        "El servidor tuvo un error.",
+    "The server now has this console's collection.":
+        "El servidor ya tiene la colección de esta consola.",
+    "The server refused the collection.":
+        "El servidor rechazó la colección.",
+    "The server refused to sync.":
+        "El servidor no quiso sincronizar.",
+    "The server refused what KaiCards sent.":
+        "El servidor rechazó lo que envió KaiCards.",
+    "The server's address can't be used.":
+        "La dirección del servidor no se puede usar.",
+    "The server's certificate isn't trusted.":
+        "El certificado del servidor no es de confianza.",
+    "The server's changes couldn't be put in.":
+        "No se pudieron aplicar los cambios del servidor.",
+    "The server's collection replaces this console's.":
+        "La colección del servidor reemplaza la de esta consola.",
+    "The server's name wasn't found.":
+        "No se encontró el nombre del servidor.",
+    "The server's user":
+        "El usuario del servidor",
+    "The settings couldn't be written to the card.":
+        "No se pudieron guardar los ajustes en la tarjeta SD.",
+    "The sync couldn't start.":
+        "No se pudo empezar la sincronización.",
+    "The sync failed.":
+        "Falló la sincronización.",
+    "The sync server's: change it in Anki.":
+        "La del servidor de sincronización: cámbiala en Anki.",
+    "The two collections don't match.":
+        "Las dos colecciones no coinciden.",
+    "This console and the server can't be joined.":
+        "No se pueden combinar esta consola y el servidor.",
+    "This console's collection replaces the server's, for all your devices.":
+        "La colección de esta consola reemplaza la del servidor, para todos tus dispositivos.",
+    "This is %s: A looks now":
+        "Esta es la %s: A busca ahora",
+    "This server is too old: update Anki on it.":
+        "Este servidor es muy viejo: actualiza Anki en él.",
+    "Type the server's address and sign in first.":
+        "Primero escribe la dirección del servidor e inicia sesión.",
+    "Type the server's address first.":
+        "Primero escribe la dirección del servidor.",
+    "Copy to one side?":
+        "¿Copiar a un lado?",
+    "The server has no collection yet.":
+        "El servidor todavía no tiene una colección.",
+    "This console's collection is empty.":
+        "La colección de esta consola está vacía.",
+    "Up to date":
+        "Al día",
+    "Update it in Brewstore.":
+        "Actualízala en Brewstore.",
+    "Upload to the server":
+        "Subir al servidor",
+    "Which collection to keep?":
+        "¿Qué colección conservar?",
+    "Who made KaiCards, and its licenses.":
+        "Quién hizo KaiCards, y sus licencias.",
+    "Without https, your password and cards travel unencrypted: use it only on your own network.":
+        "Sin https, tu contraseña y tus tarjetas viajan sin cifrar: úsalo solo en tu propia red.",
+    "Your Anki sync server, as http://192.168.1.10:8080":
+        "Tu servidor de sincronización de Anki, como http://192.168.1.10:8080",
+    "Your own Anki sync server: Anki on a PC has one inside. AnkiWeb doesn't allow other apps.":
+        "Tu propio servidor de Anki: Anki para PC trae uno. AnkiWeb no permite otras apps.",
 }
 
 

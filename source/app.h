@@ -15,6 +15,8 @@
 #include "search.h"
 #include "stats.h"
 #include "study.h"
+#include "syncprefs.h"
+#include "syncrun.h"
 #include "sysinfo.h"
 #include "template.h"
 #include "touch.h"
@@ -52,10 +54,13 @@ typedef enum {
     PANEL_IMPORTING,  // An import running.
     PANEL_CONFIRM,    // "Delete ...?"
     PANEL_PICK,       // Choosing from a list (a deck, a note type, a preset).
+    PANEL_SYNCING,    // A sync running.
+    PANEL_SYNC_CHOOSE,  // Which side to keep, when the two can't be joined.
 } Panel;
 
 typedef enum {
     MENU_IMPORT,
+    MENU_SYNC,
     MENU_ADD,
     MENU_NEW_DECK,
     MENU_RENAME_DECK,
@@ -69,8 +74,29 @@ typedef enum {
     MENU_DELETE_NOTE,
     MENU_SETTINGS,
     MENU_EXIT,
+    MENU_GROUP_ADD,     // The groups open their own page, as Settings' rows do.
+    MENU_GROUP_DECK,
+    MENU_GROUP_CARD,
+    MENU_GROUP_NOTE,
     MENU_COUNT,
+    MENU_TOP = MENU_COUNT,  // No group: the menu's first page.
 } MenuItem;
+
+// Settings' pages, and the rows of Sync's and About's (the others' are app_panels.c's).
+enum { SET_MAIN, SET_SYNC, SET_STUDY, SET_DISPLAY, SET_ABOUT, SET_CREDITS };
+enum {
+    S_SYNC_ADDRESS = 100,
+    S_SYNC_ACCOUNT,
+    S_SYNC_CERTIFICATE,
+    S_SYNC_START,
+    S_SYNC_NOW,
+    S_SYNC_SIGN_OUT,
+    S_CREDITS,
+    S_UPDATE_AUTO,
+    S_UPDATE_NOW,
+};
+
+typedef enum { SYNC_CHOICE_DOWNLOAD, SYNC_CHOICE_UPLOAD, SYNC_CHOICE_CANCEL } SyncChoice;
 
 // A row of a panel in pages (Settings, a deck's options): what it does and shows.
 typedef enum {
@@ -123,6 +149,7 @@ typedef struct {
     HomeTab tab;
     Panel panel;
     int menu_cursor;
+    MenuItem menu_page;          // MENU_TOP, or the group open.
 
     // Decks: the collection's, their counts, and the lines shown (collapsed decks hide their subdecks).
     Deck *decks;
@@ -181,6 +208,19 @@ typedef struct {
     ImportResult import_result;
     char import_name[IMPORT_NAME_MAX];
 
+    // Syncing (app_sync.c).
+    SyncPrefs sync;
+    SyncProgress sync_progress;  // Written by the sync's thread.
+    bool sync_running;           // The collection is the sync's.
+    SyncChoice sync_choices[3];  // PANEL_SYNC_CHOOSE's rows, the one chosen,
+    int sync_choice_count, sync_choice;
+    const char *sync_why;        // why it asks (English, for T()), and the cards here.
+    int sync_cards;
+
+    // Updates (app_update.c).
+    unsigned update_seen;  // The update status last said.
+    bool update_manual;    // Asked from Settings: "up to date" and failures are said.
+
     // The editor.
     bool editor_new;           // Adding (else editing editor_note).
     Note editor_note;
@@ -236,6 +276,25 @@ void appStartImport(App *app, int index);
 void appImportUpdate(App *app);
 // Stops an import running (at exit) and waits for its thread.
 void appImportStop(App *app);
+// Settings > Sync, and syncing: stopped (cancelled and waited for) at exit, before the collection closes.
+void appSyncLoad(App *app);
+void appSyncAtStart(App *app);
+void appSyncNow(App *app);
+void appSyncUpdate(App *app);
+void appSyncCancel(App *app);
+void appSyncStop(App *app);
+void appSyncChoose(App *app, int index);
+void appSyncChooseButtons(App *app, uint64_t pressed);
+void appSyncActivate(App *app, int row_id);
+void appSyncLastText(const App *app, char *out, size_t size);
+// Settings > About's updates: started with argv[0].
+void appStartUpdates(App *app, const char *nro_path);
+void appStopUpdates(void);
+void appUpdatesTick(App *app);
+void appUpdatesActivate(App *app);
+void appUpdatesValue(const App *app, char *out, size_t size);
+void appSaveSettings(App *app);
+void appSettingsBack(App *app);
 void appOpenOptions(App *app, int64_t did);
 int appOptionsRows(App *app, PanelRow *rows);
 void appOptionsActivate(App *app, int row, int dir);
@@ -248,6 +307,9 @@ void appBrowseRefresh(App *app);
 void appBrowseButtons(App *app, uint64_t pressed);
 void appStatsRefresh(App *app);
 int appMenuRows(const App *app, MenuItem *out);
+bool appMenuIsGroup(MenuItem item);
+// The deck the + menu's Deck page acts on, or NULL.
+const Deck *appMenuDeck(const App *app);
 void appPickOpen(App *app, PickKind kind);
 void appPickChoose(App *app, int index);
 // Lines of the deck list that fit.

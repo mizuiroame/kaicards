@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+// Zeroes memory that held a secret, also when nothing reads it after.
+void utilWipe(void *data, size_t size);
 // Case-insensitive ASCII comparison, for sorting names.
 int utilCompareNames(const char *a, const char *b);
 // Reads one UTF-8 code point and advances *s. Bad bytes read as '?'.

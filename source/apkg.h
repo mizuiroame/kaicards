@@ -25,3 +25,7 @@ typedef struct {
 typedef bool (*ImportProgress)(void *user, float fraction);
 
 bool importPackage(Collection *col, const char *path, ImportProgress progress, void *user, ImportResult *out);
+
+// A note type from Anki's schema 11 JSON (notetypeFree it, even on failure). Syncing uses it too.
+typedef struct json_t json_t;
+bool notetypeFromJson(json_t *m, Notetype *nt);

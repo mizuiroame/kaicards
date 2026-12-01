@@ -5,9 +5,12 @@
 
 #include "keyboard_system.h"
 #include "sound.h"
+#include "updatefetch.h"
 
 const char *g_preview_typed = NULL;  // What the next keyboard "types"; NULL cancels it.
+const char *g_preview_password = NULL;  // The same for a password.
 int g_preview_sounds_played;
+UpdateStatus g_preview_update;  // What the update check "found".
 
 bool soundInit(void)
 {
@@ -49,5 +52,35 @@ SystemKeyboardResult systemKeyboardInput(const char *title, const char *initial,
 
 SystemKeyboardResult systemKeyboardPassword(const char *title, char *out, size_t size, size_t max_length)
 {
-    return systemKeyboardInput(title, "", out, size, max_length);
+    (void)title;
+    (void)max_length;
+    if (!g_preview_password)
+        return SYSTEM_KEYBOARD_CANCELLED;
+    snprintf(out, size, "%s", g_preview_password);
+    g_preview_password = NULL;
+    return SYSTEM_KEYBOARD_OK;
+}
+
+void updateFetchInit(const char *nro_path)
+{
+    (void)nro_path;
+}
+
+bool updateFetchCheck(void)
+{
+    return false;
+}
+
+bool updateFetchInstall(void)
+{
+    return false;
+}
+
+void updateFetchStatus(UpdateStatus *out)
+{
+    *out = g_preview_update;
+}
+
+void updateFetchExit(void)
+{
 }

@@ -35,6 +35,10 @@ exports.
   each deck's own colors. Japanese, Chinese and Korean use the console's fonts.
 - **Add and edit notes**, with any note type and deck. Create, rename and delete
   decks; share options between decks with presets.
+- **Syncs with your own Anki sync server** (the one inside Anki), so Anki,
+  AnkiDroid, AnkiMobile and KaiCards share your progress: cards, reviews, decks,
+  options, pictures and sounds. See [Sync](#sync). Not with AnkiWeb, whose terms
+  only allow Anki's own apps.
 - **Browse** cards with Anki-style searches (`deck:`, `tag:`, `is:due`,
   `is:new`, `is:suspended`, `card:`, `note:`, words, `-not`), preview, edit,
   suspend.
@@ -46,7 +50,7 @@ exports.
 
 ## What it doesn't do (yet)
 
-- **Sync with AnkiWeb** or a sync server. Your progress stays on the console.
+- **Sync with AnkiWeb**: its terms only allow Anki's own apps.
 - **Export** back to Anki.
 - **Add-ons**: they're Python programs for Anki on the desktop, and can't run here.
 - **JavaScript** in card templates: cards that need it show without it.
@@ -67,6 +71,23 @@ exports.
 
 KaiCards keeps its collection (`collection.kaicards`, an SQLite file), its media
 and its settings in a `config` folder next to its NRO.
+
+## Sync
+
+1. Run Anki's [sync server](https://docs.ankiweb.net/sync-server.html) on a PC or
+   NAS on your network, with a user and a password of your choice. For instance,
+   with Python: `pip install anki`, then
+   `SYNC_USER1=user:password python -m anki.syncserver` (port 8080).
+2. In Anki, **Preferences > Syncing > Self-hosted sync server** (AnkiDroid and
+   AnkiMobile have it too): type `http://<your PC>:8080/` and sync.
+3. In KaiCards, **+ > Settings > Sync**: the same **Server**, then **Account**.
+4. The first time, choose which collection to keep: the server's or this
+   console's. From then on **+ > Sync** (or **Sync at start**) joins both sides.
+
+When both sides can't be joined (a note type's fields changed, for instance),
+KaiCards asks again which to keep, as Anki does. The password isn't kept. Filtered
+decks' cards are shown in their own decks. KaiCards never deletes media from the
+server.
 
 ## Controls
 

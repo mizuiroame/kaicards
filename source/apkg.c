@@ -329,7 +329,7 @@ static int compareOrd(const void *a, const void *b)
 {
     int oa = (int)json_integer_value(json_object_get(*(json_t *const *)a, "ord"));
     int ob = (int)json_integer_value(json_object_get(*(json_t *const *)b, "ord"));
-    return oa - ob;
+    return (oa > ob) - (oa < ob);
 }
 
 static const char *jsonText(json_t *obj, const char *key)
@@ -338,7 +338,7 @@ static const char *jsonText(json_t *obj, const char *key)
     return s ? s : "";
 }
 
-static bool notetypeFromJson(json_t *m, Notetype *nt)
+bool notetypeFromJson(json_t *m, Notetype *nt)
 {
     memset(nt, 0, sizeof(*nt));
     nt->id = (int64_t)json_integer_value(json_object_get(m, "id"));

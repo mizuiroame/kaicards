@@ -10,6 +10,7 @@
 
 #include "applog.h"
 #include "sqlite3.h"
+#include "syncstore.h"
 #include "template.h"
 
 #define SCHEMA_VERSION 1
@@ -162,6 +163,10 @@ bool colOpen(Collection *col, const char *folder)
     if (ok) {
         step = "defaults";
         ok = ensureDefaults(col);
+    }
+    if (ok) {
+        step = "sync";
+        ok = syncStoreInit(col);
     }
     if (!ok) {
         appLog("collection: %s failed: %d %s", step, sqlite3_extended_errcode(col->db), sqlite3_errmsg(col->db));
@@ -437,8 +442,7 @@ bool colDeckDelete(Collection *col, int64_t id)
         }
     }
     if (ok)
-        ok = colExec(col, "DELETE FROM notes WHERE id NOT IN (SELECT nid FROM cards);"
-                          "DELETE FROM revlog WHERE cid NOT IN (SELECT id FROM cards);");
+        ok = colExec(col, "DELETE FROM notes WHERE id NOT IN (SELECT nid FROM cards);");  // Their reviews stay, as in Anki.
     colExec(col, ok ? "RELEASE sp_del" : "ROLLBACK TO sp_del");
     if (!ok)
         colExec(col, "RELEASE sp_del");

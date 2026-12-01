@@ -35,7 +35,7 @@ static int drawAboutText(int x, int y, int w, bool draw)
         T("Collection: SQLite (public domain). Decks: Zstandard (BSD), Jansson (MIT) and libwebp (BSD). Sounds: dr_mp3, dr_wav and "
           "stb_vorbis (public domain). Text: Noto Sans (SIL OFL 1.1) and the console's fonts. Also libnx, libounce and Mesa."),
         T("Not affiliated with Anki's makers, nor with Nintendo. \"Anki\" is their name: KaiCards only reads "
-          "the decks it makes. Add-ons and card scripts (JavaScript) don't run here."),
+          "the decks it makes, and syncs with a server of yours (network: curl). Add-ons and card scripts (JavaScript) don't run here."),
     };
     for (size_t p = 0; p < sizeof(paragraphs) / sizeof(paragraphs[0]); p++) {
         char lines[6][160];
@@ -46,15 +46,6 @@ static int drawAboutText(int x, int y, int w, bool draw)
         y += 12;
     }
     return y;
-}
-
-static void drawBack(int x, int y)
-{
-    int bw = fontTextWidth(FONT_BOLD, 16, T("Back")) + 44;
-    gfxFillRoundRect(x + 28, y + 22, bw, 36, 18, COLOR_SURFACE_HI);
-    gfxFillTriangleLeft(x + 42, y + 33, 10, 14, COLOR_TEXT);
-    fontDrawMiddle(FONT_BOLD, 16, x + 60, y + 40.0f, T("Back"), COLOR_TEXT);
-    uiHitAdd(x + 20, y + 14, bw + 16, 52, HIT_PANEL_BACK, 0);
 }
 
 static void drawAbout(int x, int y, int w)
@@ -105,7 +96,7 @@ void uiDrawRowsPanel(App *app, bool options)
     int n = options ? appOptionsRows(app, rows) : appSettingsRows(app, rows);
     int page = options ? app->options_page : app->settings_page;
     int cursor = options ? app->options_cursor : app->settings_cursor;
-    bool about = !options && page == 3;
+    bool about = !options && page == SET_CREDITS;
     int w = minInt(PANEL_W_MAX, gfxLayoutWidth() - 40);
     int h = about ? 84 + ABOUT_ICON + 20 + drawAboutText(0, 0, w - 64, false) + ABOUT_BRAND_H + 32
                   : 84 + n * ROW_H + 76 + (page == 0 && !options ? 30 : 0);
@@ -114,8 +105,7 @@ void uiDrawRowsPanel(App *app, bool options)
     uiHitAdd(x, y, w, h, HIT_ROW, -1);
     int tx = x + 28;
     if (page != 0) {
-        drawBack(x, y);
-        tx += fontTextWidth(FONT_BOLD, 16, T("Back")) + 44 + 18;
+        tx += uiDrawPanelBack(x, y);
     }
     char title[DECK_NAME_MAX + 64];
     if (options && page == 0) {

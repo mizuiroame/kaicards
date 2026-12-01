@@ -20,6 +20,7 @@ void prefsDefaults(Prefs *p)
     p->clock_24h = true;
     p->accent = 0;
     p->background_blur = 2;
+    p->update_check = true;
     snprintf(p->language, sizeof(p->language), "en");
 }
 
@@ -91,6 +92,12 @@ bool prefsLoad(Prefs *p, const char *file)
             text(value, p->language, sizeof(p->language));
         else if (!strcmp(key, "last_import"))
             text(value, p->last_import, sizeof(p->last_import));
+        else if (!strcmp(key, "update_check") && number(value, 0, 1, &v))
+            p->update_check = v;
+        else if (!strcmp(key, "update_checked"))
+            p->update_checked = strtoll(value, NULL, 10);
+        else if (!strcmp(key, "update_tag") && !strpbrk(value, "/\\"))
+            text(value, p->update_tag, sizeof(p->update_tag));
     }
     fclose(f);
     return true;
@@ -110,6 +117,8 @@ bool prefsSave(const Prefs *p, const char *file)
             p->accent);
     fprintf(f, "background = %s\nbackground_blur = %d\nlanguage = %s\nlast_import = %s\n", p->background,
             p->background_blur, p->language, p->last_import);
+    fprintf(f, "update_check = %d\nupdate_checked = %lld\nupdate_tag = %s\n", p->update_check, p->update_checked,
+            p->update_tag);
     bool ok = fclose(f) == 0;
     if (ok) {
         remove(file);

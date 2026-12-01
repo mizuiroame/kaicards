@@ -20,9 +20,12 @@
 #include "gfx.h"
 #include "ui.h"
 #include "ui_hit.h"
+#include "updatefetch.h"
 
 extern const char *g_preview_typed;
+extern const char *g_preview_password;
 extern int g_preview_sounds_played;
+extern UpdateStatus g_preview_update;
 
 static uint32_t g_pixels[GFX_FB_WIDTH * GFX_FB_HEIGHT];
 static int g_problems;
@@ -169,13 +172,29 @@ static void settingsShots(App *app)
             app->menu_cursor = i;
     press(app, HidNpadButton_A);
     shot(app, "20-settings");
-    static const char *const NAMES[] = {"21-settings-study", "22-settings-display", "23-settings-about"};
-    for (int page = 0; page < 3; page++) {
+    static const char *const NAMES[] = {"21-settings-sync-empty", "21-settings-study", "22-settings-display", "23-settings-about"};
+    for (int page = 0; page < 4; page++) {
         app->settings_cursor = page;
         press(app, HidNpadButton_A);
         shot(app, NAMES[page]);
         press(app, HidNpadButton_B);
+        expect(app->settings_page == SET_MAIN && app->settings_cursor == page, "B goes back to the row it was opened from");
     }
+    press(app, HidNpadButton_A);  // About, still chosen: its credits, and back by touch.
+    press(app, HidNpadButton_A);
+    expect(app->settings_page == SET_CREDITS, "About's first row opens the credits");
+    shot(app, "23-settings-credits");
+    tap(app, HIT_PANEL_BACK, -1);
+    expect(app->settings_page == SET_ABOUT, "Back on the credits goes to About");
+    g_preview_update = (UpdateStatus){.state = UPDATE_FOUND, .place = UPDATE_PLACE_LOOSE, .tag = "v9.9.9", .serial = 1};
+    app->settings_cursor = 2;
+    shot(app, "23-settings-about-found");
+    press(app, 0);
+    appUpdate(app, g_now);
+    expect(!strcmp(app->prefs.update_tag, "v9.9.9"), "a newer version found is remembered");
+    g_preview_update = (UpdateStatus){.state = UPDATE_IDLE, .serial = 1};
+    app->prefs.update_tag[0] = 0;
+    press(app, HidNpadButton_B);
     press(app, HidNpadButton_B);
     expect(app->panel == PANEL_NONE, "B on Settings' main page closes it");
 }
@@ -213,6 +232,36 @@ static void optionsShots(App *app)
     expect(app->panel == PANEL_NONE, "B closes the options");
 }
 
+static void openMenuRow(App *app, MenuItem item)
+{
+    app->notices = (Notices){0};  // They'd cover the rows.
+    press(app, HidNpadButton_Plus);
+    MenuItem rows[MENU_COUNT];
+    int n = appMenuRows(app, rows);
+    for (int i = 0; i < n; i++)
+        if (rows[i] == item)
+            tap(app, HIT_MENU_ITEM, i);
+}
+
+// The + menu's pages: opened by button and by touch, left by B and by Back.
+static void menuPages(App *app, MenuItem group, const char *name)
+{
+    openMenuRow(app, group);
+    expect(app->panel == PANEL_MENU && app->menu_page == group, "a menu's group opens its page");
+    shot(app, name);
+    tap(app, HIT_PANEL_BACK, -1);
+    MenuItem rows[MENU_COUNT];
+    int n = appMenuRows(app, rows);
+    expect(app->menu_page == MENU_TOP && app->menu_cursor < n && rows[app->menu_cursor] == group,
+           "Back goes to the group's row");
+    press(app, HidNpadButton_A);
+    expect(app->menu_page == group, "A opens the group");
+    press(app, HidNpadButton_B);
+    expect(app->panel == PANEL_MENU && app->menu_page == MENU_TOP, "B on a page goes to the menu");
+    press(app, HidNpadButton_B);
+    expect(app->panel == PANEL_NONE, "B on the menu closes it");
+}
+
 static void studyShots(App *app)
 {
     int line = lineOf(app, "Zentari::Verbs");
@@ -239,6 +288,13 @@ static void studyShots(App *app)
     press(app, HidNpadButton_Plus);
     shot(app, "09-review-menu");
     press(app, HidNpadButton_B);
+    menuPages(app, MENU_GROUP_CARD, "09-review-menu-card");
+    int was = app->card.flags;
+    openMenuRow(app, MENU_GROUP_CARD);
+    press(app, HidNpadButton_A);
+    expect(app->panel == PANEL_NONE && app->card.flags != was, "a row of a page does its action");
+    openMenuRow(app, MENU_GROUP_CARD);
+    press(app, HidNpadButton_A);
     for (int i = 0; i < 40 && app->has_card; i++) {
         press(app, HidNpadButton_A);
         press(app, HidNpadButton_ZR);  // Easy: graduates at once.
@@ -303,6 +359,98 @@ static void browseShots(App *app)
     expect(app->tab == TAB_DECKS, "ZR comes round to Decks");
 }
 
+static void waitSync(App *app)
+{
+    for (int i = 0; i < 6000 && app->sync_running; i++) {
+        struct timespec ts = {0, 5000000};
+        nanosleep(&ts, NULL);
+        g_now += 16000000ull;
+        appUpdate(app, g_now);
+    }
+    expect(!app->sync_running, "the sync ends");
+}
+
+// A real Anki sync server (the Makefile starts it): signing in, choosing a side, syncing again.
+static void syncShots(App *app)
+{
+    app->tab = TAB_DECKS;
+    menuPages(app, MENU_GROUP_ADD, "38-menu-add");
+    menuPages(app, MENU_GROUP_DECK, "38-menu-deck");
+    app->tab = TAB_BROWSE;
+    appBrowseRefresh(app);
+    menuPages(app, MENU_GROUP_NOTE, "38-menu-note");
+    press(app, HidNpadButton_Plus);
+    shot(app, "38-menu-browse");
+    press(app, HidNpadButton_B);
+    app->tab = TAB_DECKS;
+    openMenuRow(app, MENU_SYNC);
+    expect(app->panel == PANEL_SETTINGS && app->settings_page == SET_SYNC, "Sync without a server opens its settings");
+    press(app, HidNpadButton_Down);
+    press(app, HidNpadButton_A);
+    expect(app->panel == PANEL_SETTINGS, "an account needs an address first");
+    g_preview_typed = "https://sync.ankiweb.net";
+    tap(app, HIT_ROW, 0);
+    expect(!app->sync.address[0], "AnkiWeb is refused");
+    g_preview_typed = "127.0.0.1:28711";
+    tap(app, HIT_ROW, 0);
+    expect(!strcmp(app->sync.address, "http://127.0.0.1:28711/"), "an address is taken");
+    shotWithNotices(app, "40-sync-address");
+    g_preview_typed = "kai";
+    g_preview_password = "wrong";
+    tap(app, HIT_ROW, 1);
+    expect(app->panel == PANEL_SYNCING, "an account signs in");
+    waitSync(app);
+    expect(!app->sync.key[0], "a wrong password isn't signed in");
+    shotWithNotices(app, "41-sync-wrong");
+    openMenuRow(app, MENU_SYNC);
+    g_preview_typed = "kai";
+    g_preview_password = "secret";
+    tap(app, HIT_ROW, 1);
+    shot(app, "42-syncing");
+    waitSync(app);
+    expect(app->sync.key[0] && app->panel == PANEL_SYNC_CHOOSE, "the first sync of two collections asks");
+    shot(app, "43-sync-choose");
+    expect(app->sync_choices[app->sync_choice] == SYNC_CHOICE_CANCEL, "Cancel is the one chosen first");
+    press(app, HidNpadButton_Up);
+    expect(app->sync_choices[app->sync_choice] == SYNC_CHOICE_UPLOAD, "Up is Upload");
+    int decks = app->deck_count;
+    press(app, HidNpadButton_A);
+    waitSync(app);
+    expect(app->panel == PANEL_NONE && app->sync.last, "the collection is uploaded");
+    shotWithNotices(app, "44-sync-uploaded");
+    openMenuRow(app, MENU_SYNC);
+    tap(app, HIT_SYNC_CANCEL, -1);
+    waitSync(app);
+    openMenuRow(app, MENU_SYNC);
+    waitSync(app);
+    expect(app->panel == PANEL_NONE && app->deck_count == decks, "another sync changes nothing");
+    press(app, HidNpadButton_Plus);
+    MenuItem rows[MENU_COUNT];
+    app->menu_cursor = appMenuRows(app, rows) - 2;
+    press(app, HidNpadButton_A);
+    press(app, HidNpadButton_A);
+    shot(app, "45-settings-sync");
+    app->sync_choice_count = 3;  // The three rows, as when the server has a collection too.
+    app->sync_choices[0] = SYNC_CHOICE_DOWNLOAD;
+    app->sync_choices[1] = SYNC_CHOICE_UPLOAD;
+    app->sync_choices[2] = SYNC_CHOICE_CANCEL;
+    app->sync_choice = 0;
+    app->panel = PANEL_SYNC_CHOOSE;
+    shot(app, "46-sync-choose-both");
+    tap(app, HIT_SYNC_CHOICE, 0);
+    waitSync(app);
+    expect(app->panel == PANEL_NONE && app->deck_count == decks, "a download brings the same decks back");
+    shotWithNotices(app, "47-sync-downloaded");
+    press(app, HidNpadButton_Plus);
+    app->menu_cursor = appMenuRows(app, rows) - 2;
+    press(app, HidNpadButton_A);
+    press(app, HidNpadButton_A);
+    tap(app, HIT_ROW, 5);
+    expect(!app->sync.key[0] && app->sync.user[0], "Sign out forgets the key");
+    press(app, HidNpadButton_B);
+    press(app, HidNpadButton_B);
+}
+
 // The screenshots for the README and the catalogs, with the made-up Japanese deck
 // (make_demo_deck.py) imported: the deck list, a card's answer, the stats.
 static void storeShots(App *app)
@@ -365,6 +513,16 @@ static void spanishShots(App *app)
     press(app, HidNpadButton_Plus);
     shot(app, "es-06-menu");
     press(app, HidNpadButton_B);
+    press(app, HidNpadButton_B);
+    for (int page = SET_SYNC; page <= SET_CREDITS; page += page == SET_SYNC ? SET_ABOUT - SET_SYNC : 1) {
+        app->panel = PANEL_SETTINGS;
+        app->settings_page = page;
+        app->settings_cursor = 0;
+        shot(app, page == SET_SYNC ? "es-07-sync" : page == SET_ABOUT ? "es-08-about" : "es-09-credits");
+    }
+    app->panel = PANEL_SYNC_CHOOSE;
+    shot(app, "es-10-sync-choose");
+    app->panel = PANEL_NONE;
     languageUse("en");
     snprintf(app->prefs.language, sizeof(app->prefs.language), "en");
 }
@@ -418,6 +576,7 @@ int main(int argc, char **argv)
     browseShots(&app);
     settingsShots(&app);
     optionsShots(&app);
+    syncShots(&app);
     spanishShots(&app);
     if (getenv("KAICARDS_DEMO_DECK"))
         storeShots(&app);

@@ -48,3 +48,5 @@ void uiRowHighlight(int x, int y, int w, int h);
 void uiDrawFooter(const char *help);
 // Darkens what's under a panel, and makes a tap there close it.
 void uiDim(void);
+// The Back pill of a page of the panel at (x, y); returns the width its title leaves to it.
+int uiDrawPanelBack(int x, int y);

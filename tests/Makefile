@@ -9,16 +9,16 @@ SAN     := -fsanitize=address,undefined -fno-omit-frame-pointer
 SQLITE_FLAGS := -DSQLITE_OS_OTHER=1 -DSQLITE_THREADSAFE=0 -DSQLITE_TEMP_STORE=3 -DSQLITE_OMIT_LOAD_EXTENSION \
                 -DSQLITE_OMIT_WAL -DSQLITE_DEFAULT_MEMSTATUS=0
 CFLAGS  := -DKAICARDS_VERSION=\"test\" -std=gnu11 -g -O1 -Wall -Wextra -fwrapv -pthread -I$(SRC) -I$(TP) -I$(TP)/sqlite $(SAN)
-LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lcurl -lm
+LDFLAGS := $(SAN) -pthread -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebpdecoder -lcurl -lm
 OBJDIR  := build
 
 SYNC    := syncstore.c syncjson.c syncapply.c syncfile.c syncaddr.c syncrun.c syncmedia.c synchttp.c synczip.c sha1.c fileio.c net.c util.c lang.c syncprefs.c update.c updaterelease.c
 TESTED  := daytime.c fsrs.c cardtypes.c sched.c template.c textbuf.c proto.c collection.c study.c apkg.c kvfs.c cardview.c compat.c soundclip.c codecs_impl.c applog.c stats.c $(SYNC)
-TESTS   := test_main.c test_core.c test_collection.c test_cardview.c test_syncparts.c test_stats.c
+TESTS   := test_main.c test_core.c test_collection.c test_cardview.c test_syncparts.c test_stats.c test_webp.c
 
 NOASLR  := setarch $$(uname -m) -R
 
-.PHONY: sync stats run coverage clean fixtures
+.PHONY: sync stats fuzzwebp run coverage clean fixtures
 
 run: $(OBJDIR)/test_main fixtures
 	rm -rf /tmp/kaicards_test && mkdir -p /tmp/kaicards_test
@@ -59,6 +59,14 @@ $(OBJDIR)/stats_cli: stats_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite
 	@mkdir -p $(OBJDIR)
 	$(CC) $(CFLAGS) stats_cli.c $(addprefix $(SRC)/,$(TESTED)) $(OBJDIR)/sqlite3.o -o $@ $(LDFLAGS)
 
+# Random damage to WebP pictures, with libwebp built under the sanitizers too (its source is in the image).
+WEBPDIR := /usr/local/src/libwebp
+WEBPSRC := $(wildcard $(WEBPDIR)/src/dec/*.c $(WEBPDIR)/src/utils/*.c $(WEBPDIR)/src/dsp/*.c $(WEBPDIR)/src/enc/*.c $(WEBPDIR)/sharpyuv/*.c)
+fuzzwebp: fuzz_webp.c
+	@mkdir -p $(OBJDIR)
+	$(CC) -O1 -g $(SAN) -I$(WEBPDIR) -I$(WEBPDIR)/src -msse4.1 fuzz_webp.c $(WEBPSRC) -o $(OBJDIR)/fuzz_webp -lm -pthread
+	$(NOASLR) $(OBJDIR)/fuzz_webp $(or $(SECONDS),120)
+
 clean:
 	rm -rf $(OBJDIR)
 
@@ -70,4 +78,4 @@ $(OBJDIR)/big.apkg: make_big_deck.py
 perf: $(OBJDIR)/big.apkg $(OBJDIR)/sqlite3.o
 	cd $(OBJDIR) && $(CC) -O2 -g -std=gnu11 -I../$(SRC) -I../$(TP) -I../$(TP)/sqlite -DKAICARDS_VERSION=\"test\" ../perf.c \
 		$(addprefix ../$(SRC)/,$(TESTED) search.c) \
-		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lcurl -lm -pthread && ./perf big.apkg
+		sqlite3.o -o perf -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebpdecoder -lcurl -lm -pthread && ./perf big.apkg

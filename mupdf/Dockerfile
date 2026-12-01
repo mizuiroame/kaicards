@@ -41,4 +41,17 @@ RUN . /opt/devkitpro/switch2vars.sh \
       mujs=no tesseract=no barcode=no extract=no tofu=yes tofu_cjk=yes install-libs \
  && cp COPYING "$PORTLIBS_PREFIX/include/mupdf/COPYING-AGPL-3.0.txt" \
  && rm -rf /tmp/mupdf
+
+# libwebp's decoder, for WebP pictures in cards: devkitPro's package is 1.0.2 (2021), from before CVE-2023-4863's fix.
+ARG WEBP_VERSION=1.6.0
+ARG WEBP_SHA256=e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564
+RUN mkdir -p /tmp/libwebp && cd /tmp/libwebp \
+ && curl -fsSL -o /tmp/libwebp.tar.gz "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-${WEBP_VERSION}.tar.gz" \
+ && echo "${WEBP_SHA256}  /tmp/libwebp.tar.gz" | sha256sum -c - \
+ && tar xzf /tmp/libwebp.tar.gz --strip-components=1 && rm /tmp/libwebp.tar.gz \
+ && . /opt/devkitpro/switch2vars.sh \
+ && make -f makefile.unix -j"$(nproc)" CC=aarch64-none-elf-gcc AR=aarch64-none-elf-ar EXTRA_FLAGS= EXTRA_LIBS= \
+      CFLAGS="-O2 -I. -Isrc -DNDEBUG -fstack-protector-strong -fwrapv $CFLAGS" src/libwebpdecoder.a \
+ && mkdir -p "$PORTLIBS_PREFIX/include/webp" && cp src/webp/decode.h src/webp/types.h "$PORTLIBS_PREFIX/include/webp/" \
+ && cp src/libwebpdecoder.a "$PORTLIBS_PREFIX/lib/" && rm -rf /tmp/libwebp
 WORKDIR /src

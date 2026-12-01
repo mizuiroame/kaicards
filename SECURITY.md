@@ -81,8 +81,9 @@ media; Anki's newest format compresses each of them with zstd.
 - **Cards** are HTML and CSS drawn by MuPDF, with limits on how long a card's
   HTML can grow (4 MB), on how deep its template sections go and on a CSS
   `@import` (2 MB). No JavaScript runs.
-- **Pictures** are decoded by MuPDF, and WebP by libwebp (32 MB and 16
-  megapixels at most); **sounds** by dr_mp3, dr_wav and stb_vorbis.
+- **Pictures** are decoded by MuPDF, and WebP by libwebp 1.6.0 (32 MB and 16
+  megapixels at most, checked before decoding; up to KaiCards 1.2.0 it was
+  devkitPro's 1.0.2, from before CVE-2023-4863's fix); **sounds** by dr_mp3, dr_wav and stb_vorbis.
 - **The sync server is trusted like a deck, and more**: what it sends is drawn
   and played like an imported deck, and a normal sync adds, changes and deletes
   cards and media as it says. Only sync with a server of yours.

@@ -38,3 +38,4 @@ void testSyncStore(void);
 void testFileIo(void);
 void testUpdate(void);
 void testStats(void);
+void testWebp(void);

@@ -312,6 +312,14 @@ static bool renderOnce(const CardRender *r, CardImage *out, char *error, size_t 
     return ok;
 }
 
+bool cardviewWebpFits(const unsigned char *data, size_t size)
+{
+    WebPBitstreamFeatures info;
+    if (WebPGetFeatures(data, size, &info) != VP8_STATUS_OK || info.has_animation)
+        return false;
+    return info.width > 0 && info.height > 0 && (long long)info.width * info.height <= WEBP_MAX_PIXELS;
+}
+
 bool cardviewWebpToPng(const char *webp_path, const char *png_path)
 {
     if (!ensureContext())
@@ -326,6 +334,7 @@ bool cardviewWebpToPng(const char *webp_path, const char *png_path)
     bool ok = data && fread(data, 1, (size_t)size, f) == (size_t)size;
     fclose(f);
     int w = 0, h = 0;
+    ok = ok && cardviewWebpFits(data, (size_t)size);  // Before any memory is taken for its pixels.
     uint8_t *rgba = ok ? WebPDecodeRGBA(data, (size_t)size, &w, &h) : NULL;
     free(data);
     if (!rgba || w <= 0 || h <= 0 || (long long)w * h > WEBP_MAX_PIXELS) {

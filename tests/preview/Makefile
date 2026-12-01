@@ -48,7 +48,7 @@ $(OUT)/sqlite3.o: $(TP)/sqlite/sqlite3.c
 
 $(OUT)/preview: preview.c host_stubs.c font_system_host.c $(addprefix $(SRC)/,$(CORE) $(UI_SRC)) $(EMBED) $(OUT)/sqlite3.o
 	$(CC) $(CFLAGS) preview.c host_stubs.c font_system_host.c $(addprefix $(SRC)/,$(CORE) $(UI_SRC)) $(EMBED) \
-		$(OUT)/sqlite3.o -o $@ -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebp -lcurl -lm -pthread
+		$(OUT)/sqlite3.o -o $@ -lmupdf -lmupdf-third -larchive -ljansson -lzstd -lwebpdecoder -lcurl -lm -pthread
 
 clean:
 	rm -rf $(OUT)

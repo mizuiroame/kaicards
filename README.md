@@ -12,7 +12,7 @@ exports.
 
 | Decks | Stats |
 |---|---|
-| ![The deck list with its New, Learn and Due columns](docs/screenshots/decks.png) | ![The stats: today, the cards by state and what's due in the next 30 days](docs/screenshots/stats.png) |
+| ![The deck list with its New, Learn and Due columns](docs/screenshots/decks.png) | ![The stats: today, the cards by state and a year of study in the calendar](docs/screenshots/stats.png) |
 
 ## What it does
 

@@ -339,6 +339,17 @@ static void editorShots(App *app)
     expect(app->view == VIEW_HOME, "B leaves Add");
 }
 
+static void addHistory(App *app)
+{
+    // Made-up reviews of the last 740 days (factor 2501 marks them), so there are years to see.
+    colExec(&app->col,
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4000)"
+            " INSERT OR IGNORE INTO revlog SELECT (SELECT max(id) FROM revlog) - 63936000000 / 4000 * i"
+            " - (i * 7919 % 43200) * 1000, (SELECT min(id) FROM cards), 1 + (i * 7 % 10 > 0) + (i * 7 % 10 > 1)"
+            " + (i * 7 % 10 > 7), 10, (i * 13) % 45, 2501, 3000 + i % 9000, CASE i % 11 WHEN 0 THEN 0 WHEN 5 THEN 2"
+            " WHEN 7 THEN 3 ELSE 1 END FROM n WHERE i % 97 > 6");
+}
+
 // Stats: every range, by button and by touch, the calendar's years, the deck, and the page to its end.
 static void statsShots(App *app)
 {
@@ -351,13 +362,7 @@ static void statsShots(App *app)
     expect(app->stats.query.range == STATS_MONTH, "L comes back to a month");
     tap(app, HIT_STATS_RANGE, STATS_YEAR);
     expect(app->stats.query.range == STATS_YEAR, "a tap chooses a year");
-    // Made-up reviews of the last 740 days (factor 2501 marks them), so there are years to turn to.
-    colExec(&app->col,
-            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4000)"
-            " INSERT OR IGNORE INTO revlog SELECT (SELECT max(id) FROM revlog) - 63936000000 / 4000 * i"
-            " - (i * 7919 % 43200) * 1000, (SELECT min(id) FROM cards), 1 + (i * 7 % 10 > 0) + (i * 7 % 10 > 1)"
-            " + (i * 7 % 10 > 7), 10, (i * 13) % 45, 2501, 3000 + i % 9000, CASE i % 11 WHEN 0 THEN 0 WHEN 5 THEN 2"
-            " WHEN 7 THEN 3 ELSE 1 END FROM n WHERE i % 97 > 6");
+    addHistory(app);
     appStatsRefresh(app);
     int this_year = app->stats.this_year;
     press(app, HidNpadButton_Left);
@@ -538,6 +543,10 @@ static void storeShots(App *app)
     press(app, HidNpadButton_B);
     press(app, HidNpadButton_ZL);  // Stats.
     appUpdate(app, g_now);
+    addHistory(app);
+    app->stats_scroll = 0;
+    tap(app, HIT_STATS_RANGE, STATS_YEAR);
+    appStatsRefresh(app);
     shot(app, "store-3-stats");
     press(app, HidNpadButton_ZR);
 }

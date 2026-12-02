@@ -1,6 +1,8 @@
 // Console buttons. The host builds (preview) get the same values as libnx.
 #pragma once
 
+#include <stdint.h>
+
 #ifdef __SWITCH__
 #include <switch.h>
 #else
@@ -45,3 +47,16 @@ enum {
                         HidNpadButton_StickLDown | HidNpadButton_StickRLeft | HidNpadButton_StickRUp | \
                         HidNpadButton_StickRRight | HidNpadButton_StickRDown)
 #define BUTTONS_REPEATING (BUTTONS_UP | BUTTONS_DOWN | BUTTONS_PAGE_UP | BUTTONS_PAGE_DOWN)
+
+// The right stick's directions in mask also press the d-pad's (as in KaiPlayer and KaiRadio).
+static inline uint64_t buttonsRightStickAsDpad(uint64_t pressed, uint64_t mask)
+{
+    static const uint64_t MAP[4][2] = {{HidNpadButton_StickRUp, HidNpadButton_Up},
+                                       {HidNpadButton_StickRDown, HidNpadButton_Down},
+                                       {HidNpadButton_StickRLeft, HidNpadButton_Left},
+                                       {HidNpadButton_StickRRight, HidNpadButton_Right}};
+    for (int i = 0; i < 4; i++)
+        if (pressed & mask & MAP[i][0])
+            pressed |= MAP[i][1];
+    return pressed;
+}

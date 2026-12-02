@@ -55,11 +55,14 @@ static void runLoop(App *app)
     padInitializeDefault(&pad);
     hidInitializeTouchScreen();
     InputRepeat repeat;
-    inputRepeatInit(&repeat, BUTTONS_REPEATING | HidNpadButton_Left | HidNpadButton_Right);
+    inputRepeatInit(&repeat, BUTTONS_REPEATING | HidNpadButton_Left | HidNpadButton_Right | HidNpadButton_StickRLeft |
+                                 HidNpadButton_StickRRight);
     while (!app->quit && appletMainLoop()) {
         padUpdate(&pad);
         uint64_t now = nowNs();
         uint64_t pressed = inputRepeatUpdate(&repeat, padGetButtonsDown(&pad), padGetButtons(&pad), now);
+        // The right stick's sides as the d-pad's; its up and down page and scroll on their own.
+        pressed = buttonsRightStickAsDpad(pressed, HidNpadButton_StickRLeft | HidNpadButton_StickRRight);
         appHandleButtons(app, pressed, now);
         readTouch(app, now);
         appUpdate(app, now);

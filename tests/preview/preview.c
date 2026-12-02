@@ -16,6 +16,7 @@
 #include "font.h"
 #include "font_bold_ttf.h"
 #include "font_regular_ttf.h"
+#include "lang.h"
 #include "languages.h"
 #include "gfx.h"
 #include "ui.h"
@@ -87,11 +88,48 @@ static void checkTouch(const char *name)
     }
 }
 
+static const HitRegion *stepTarget(int arg)
+{
+    for (int i = uiHitCount() - 1; i >= 0; i--)
+        if (uiHitAt(i)->kind == HIT_ROW_STEP && uiHitAt(i)->arg == arg)
+            return uiHitAt(i);
+    return NULL;
+}
+
+// A stepped row's arrows are drawn at both sides of its value: a tap on each must step that way.
+static void checkArrows(App *app, const char *name)
+{
+    PanelRow rows[PANEL_ROWS_MAX];
+    int n = app->panel == PANEL_SETTINGS ? appSettingsRows(app, rows)
+            : app->panel == PANEL_OPTIONS ? appOptionsRows(app, rows)
+                                          : 0;
+    for (int i = 0; i < n; i++) {
+        if (rows[i].kind != ROW_STEP)
+            continue;
+        const HitRegion *plus = stepTarget(i * 2 + 1), *less = NULL, *more = NULL;
+        if (plus) {
+            int right = plus->x + plus->w - 20, y = plus->y + plus->h / 2;
+            const char *shown = rows[i].value_is_name ? T(rows[i].value) : rows[i].value;
+            less = uiHitFind(right - 37 - fontTextWidth(FONT_BOLD, 20, shown), y);
+            more = uiHitFind(right - 5, y);
+        }
+        if (!less || less->kind != HIT_ROW_STEP || less->arg != i * 2) {
+            printf("ARROW: %s: row %d (%s): its left arrow doesn't step back\n", name, i, rows[i].label);
+            g_problems++;
+        }
+        if (!more || more->kind != HIT_ROW_STEP || more->arg != i * 2 + 1) {
+            printf("ARROW: %s: row %d (%s): its right arrow doesn't step forward\n", name, i, rows[i].label);
+            g_problems++;
+        }
+    }
+}
+
 static void shot(App *app, const char *name)
 {
     app->notices = (Notices){0};
     draw(app);
     checkTouch(name);
+    checkArrows(app, name);
     char path[512];
     snprintf(path, sizeof(path), "%s/%s.ppm", g_dir, name);
     if (!writePpm(path))
